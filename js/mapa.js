@@ -13,7 +13,7 @@ export class Mapa{
  async carregar(base,prog){
   const J=n=>pegaJson(base+'data/'+n).then(v=>(prog(n),v));
   const P=n=>pix(base+'data/'+n).then(v=>(prog(n),v));
-  const [g,rota,ruas,pred,lug,alt,cob,ag]=await Promise.all([J('grade.json'),J('rota.json'),J('ruas.json'),J('predios.json'),J('lugares.json'),P('altura.webp'),P('cobertura.webp'),P('agua.webp')]);
+  const [g,rota,ruas,pred,lug,,alt,cob,ag]=await Promise.all([J('grade.json'),J('rota.json'),J('ruas.json'),J('predios.json'),J('lugares.json'),J('transito.json').then(t=>{this.TR=t;return null}),P('altura.webp'),P('cobertura.webp'),P('agua.webp')]);
   Object.assign(this,{g,lug});const n=g.w*g.h,A=this.A=new Float32Array(n);for(let i=0;i<n;i++)A[i]=(alt.data[i*4]*256+alt.data[i*4+1])*.1-20;
   this.cw=cob.width;this.ch=cob.height;const m=this.cw*this.ch;this.C=new Uint8Array(m*3);this.W=new Float32Array(m);
   for(let i=0;i<m;i++){this.C[i*3]=cob.data[i*4];this.C[i*3+1]=cob.data[i*4+1];this.C[i*3+2]=cob.data[i*4+2];const v=ag.data[i*4]*256+ag.data[i*4+1];this.W[i]=v?v/50-20:-99}
@@ -28,11 +28,20 @@ export class Mapa{
   // ruas
   this.nomes=ruas.names;this.hs=new Map();this.nos=[];
   this.S=ruas.segs.map((s,id)=>{const x=abre(s[4],10),z=abre(s[5],10),c=new Float64Array(x.length);for(let i=1;i<x.length;i++)c[i]=c[i-1]+Math.hypot(x[i]-x[i-1],z[i]-z[i-1]);
-   const o={id,k:s[0],s:s[1],nome:s[2],rota:s[3],x,z,c,L:c[c.length-1],w:LARG[s[0]],nos:[]};
+   const o={id,k:s[0],s:s[1],nome:s[2],rota:s[3],x,z,c,L:c[c.length-1],w:s[8]?s[8]/10:LARG[s[0]],mao:s[7]||0,nos:[]};
    const mi=x.length>>1;o.urb=this.cobre(x[mi],z[mi],2);if(o.urb<.35&&o.k===3)o.k=4;
    for(let i=0;i<s[6].length;i+=2){o.nos.push([s[6][i],s[6][i+1]]);(this.nos[s[6][i+1]]??=[]).push([id,s[6][i]])}
    for(let i=0;i<x.length-1;i++){const L=c[i+1]-c[i],n=Math.max(1,Math.ceil(L/14));for(let j=0;j<=n;j++){const t=j/n;add(this.hs,32,Math.floor((x[i]+(x[i+1]-x[i])*t)/32),Math.floor((z[i]+(z[i+1]-z[i])*t)/32),id*4096+i)}}
    return o});
+  // trecho da rota que é mão única: guarda qual rua é, para achar a pista contrária
+  R.seg=new Int32Array(R.n).fill(-1);for(let i=0;i<R.n-1;i++)if(R.urb[i]>.3){const v=this.rua(R.x[i],R.z[i],2);if(v&&v.s.mao)R.seg[i]=v.s.id}
+  // mão dupla separada por canteiro, faixas de pedestre e cruzamentos com semáforo, nos pontos do mapa
+  this.FX=new Map();for(const [x,z] of this.TR.faixa){const v=this.via(x,z,5);if(!v||v.w<4)continue;const k=Math.floor(v.x/256)*100003+Math.floor(v.z/256),l=this.FX.get(k)||this.FX.set(k,[]).get(k);if(!l.some(o=>Math.hypot(o.x-v.x,o.z-v.z)<7))l.push(v)}
+  this.SEM=[];for(const [x,z] of this.TR.sem){let c=this.SEM.find(c=>Math.hypot(c.x-x,c.z-z)<42);if(!c)this.SEM.push(c={x:0,z:0,n:0});c.x=(c.x*c.n+x)/(c.n+1);c.z=(c.z*c.n+z)/(c.n+1);c.n++}
+  this.SEM=this.SEM.filter(c=>{ // cruzamento: anda num círculo e guarda cada via que chega
+   let no=null,bd=40;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const l=this.hs.get((Math.floor(c.x/32)+a)*100003+Math.floor(c.z/32)+b);if(l)for(const v of l){const s=this.S[Math.floor(v/4096)];for(const [vi,n] of s.nos){if((this.nos[n]||[]).length<3)continue;const d=Math.hypot(s.x[vi]-c.x,s.z[vi]-c.z);if(d<bd){bd=d;no=[s.x[vi],s.z[vi]]}}}}if(no&&c.n<2)[c.x,c.z]=no;
+   c.b=[];const R=c.n>2?20:15;let ant=null;for(let g=0;g<72;g++){const t=g/72*6.2832,v=this.via(c.x+Math.cos(t)*R,c.z+Math.sin(t)*R,0);if(v&&!c.b.some(o=>Math.hypot(o.x-v.x,o.z-v.z)<6)){const ra=[(v.x-c.x)/R,(v.z-c.z)/R],al=v.ex*ra[0]+v.ez*ra[1];if(Math.abs(al)<.55)continue;const sg=al>0?-1:1;if(v.mao&&v.mao!==sg)continue;c.b.push({x:v.x,z:v.z,dx:v.ex*sg,dz:v.ez*sg,w:v.w,mao:v.mao})}}
+   if(c.b.length<2)return false;const e=c.b[0];for(const b of c.b)b.f=Math.abs(b.dx*e.dx+b.dz*e.dz)>.7?0:1;c.i=this.SEM.indexOf(c);return true});
   // prédios por quadra de 256 m
   const cru=t=>{const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u},ind=l=>{const m=new Map();let o=0;for(const [tx,tz,q] of l){m.set(tx*4096+tz,[o,q]);o+=q}return m};this.PB=new Uint16Array(cru(pred.b64).buffer);this.PT=ind(pred.tiles);
   // copas vistas do satélite e peças de chão com foto
@@ -50,6 +59,11 @@ export class Mapa{
  naRota(x,z){const cx=Math.floor(x/64),cz=Math.floor(z/64),R=this.R;let bd=4096,bi=-1;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const l=this.hr.get((cx+a)*100003+cz+b);if(l)for(const i of l){const d=(R.x[i]-x)**2+(R.z[i]-z)**2;if(d<bd){bd=d;bi=i}}}
   if(bi<0)return null;let best=null;for(const i of [bi-1,bi]){if(i<0||i>=R.n-1||(i>=R.balsa[0]&&i<R.balsa[1]))continue;const ex=R.x[i+1]-R.x[i],ez=R.z[i+1]-R.z[i],L=ex*ex+ez*ez,t=lim(((x-R.x[i])*ex+(z-R.z[i])*ez)/L,0,1),px=x-R.x[i]-ex*t,pz=z-R.z[i]-ez*t,d=Math.hypot(px,pz);
    if(!best||d<best.d)best={d,i:i+t,y:R.y[i]+(R.y[i+1]-R.y[i])*t,u:(ex*pz-ez*px)/Math.sqrt(L),vao:R.vao[i]+(R.vao[i+1]-R.vao[i])*t}}return best}
+ // via mais próxima, seja a rota principal ou uma rua: centro, direção e largura
+ via(x,z,folga){const r=this.naRota(x,z);if(r){const i=r.i|0,m=this.meia(r.i);if(r.d<m+folga){const R=this.R,ex=R.x[i+1]-R.x[i],ez=R.z[i+1]-R.z[i],L=Math.hypot(ex,ez),t=r.i-i;return{x:R.x[i]+ex*t,z:R.z[i]+ez*t,ex:ex/L,ez:ez/L,w:m*2,mao:R.seg[i]>=0?1:0,rota:1,k:1,p:!R.terra[i]}}}
+  const s=this.rua(x,z,Math.max(.05,folga));return s&&s.s.k<=4?{x:x-s.px,z:z-s.pz,ex:s.ex/s.L,ez:s.ez/s.L,w:s.s.w,mao:s.s.mao,k:s.s.k,p:s.s.s!==1}:null}
+ // cor do sinal para quem chega pelo braço b: 0 verde, 1 amarelo, 2 vermelho
+ sinal(c,b,t){const u=(t+c.i*7.3)%44,v=(u+(b.f?22:0))%44;return v<17?0:v<20?1:2}
  rua(x,z,raio=20,menos=-1){const cx=Math.floor(x/32),cz=Math.floor(z/32),n=raio>32?2:1;let b=null,bd=raio;for(let a=-n;a<=n;a++)for(let c=-n;c<=n;c++){const l=this.hs.get((cx+a)*100003+cz+c);if(l)for(const v of l){const s=this.S[Math.floor(v/4096)],i=v%4096;if(s.id===menos)continue;const ex=s.x[i+1]-s.x[i],ez=s.z[i+1]-s.z[i],L=ex*ex+ez*ez||1,t=lim(((x-s.x[i])*ex+(z-s.z[i])*ez)/L,0,1),px=x-s.x[i]-ex*t,pz=z-s.z[i]-ez*t,d=Math.hypot(px,pz)-s.w*.5;if(d<bd){bd=d;b={s,i,t,d:d+s.w*.5,b:d,px,pz,ex,ez,L:Math.sqrt(L)}}}}return b}
  meia(i){const R=this.R;return R.cls[i|0]>=2||R.urb[i|0]>.5?3.8:R.terra[i|0]?3.7:3.6}
  H(x,z,q){ // altura do chão; q recebe a consulta da rota
@@ -62,7 +76,7 @@ export class Mapa{
  // chão para as rodas: altura, tipo 0 asfalto 1 terra 2 bloquete 3 mato, e aderência
  chao(x,z,o){const q=_q;let h=this.H(x,z,q);const r=q.r;o.tipo=3;o.rota=null;
   if(r&&r.d<this.meia(r.i)+.9){const i=r.i|0;o.rota=r;o.tipo=this.R.terra[i]?1:0;h=Math.max(h,r.y)+.01;}
-  else{const s=this.rua(x,z,3);if(s){if(s.b<.25){o.tipo=s.s.s;h+=.05}else if(s.s.s!==1&&s.s.urb>.4&&s.b<1.95)h+=.13,o.tipo=0}}
+  else{const s=this.rua(x,z,3);if(s){if(s.b<.25){o.tipo=s.s.s;h+=.05}else if(s.s.s!==1&&s.s.urb>.4&&s.b<2.05)h+=.13,o.tipo=0}}
   if(o.tipo===1)h+=(Math.sin(x*5.1+z*1.7)*Math.sin(z*4.3-x*1.3))*.012+Math.sin(x*.9)*Math.cos(z*1.1)*.022;else if(o.tipo===3)h+=Math.sin(x*1.9)*Math.cos(z*2.3)*.035;else if(o.tipo===2)h+=Math.sin(x*12)*Math.cos(z*12)*.005;
   o.h=h;return o}
 }

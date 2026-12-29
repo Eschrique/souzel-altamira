@@ -2,6 +2,8 @@
 
 Jogo 3D de dirigir no navegador, no mapa real entre Senador José Porfírio (Souzel) e Altamira, no Pará. Abre no computador e no celular.
 
+No Windows e no Android: abra no Edge ou no Chrome e use o botão Instalar aplicativo do menu.
+
 No iPhone: abra o endereço do jogo no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois da primeira vez funciona sem internet.
 
 ## Fontes
