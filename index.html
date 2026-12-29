@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Souzel a Altamira</title>
+<meta name="claude:search" content="Jogo 3D de dirigir no navegador, em português. A pessoa escolhe um carro e dirige pelas ruas de Senador José Porfírio (Souzel) e Altamira, no Pará, e pelos 160 km de estrada entre elas, com trecho de terra, asfalto e balsa no Xingu. Prédios com contorno, altura e nome reais, nuvens volumétricas, noite, faróis, trânsito, velocímetro e mapa. Funciona no computador e no celular, com controle de toque. Simulador de direção, mundo aberto.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Souzel"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#10130f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Barlow:wght@400;500&display=swap">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-180.png">
+<style>
+:root{color-scheme:dark;--fundo:#10130f;--tinta:#f2f1ea;--sec:#c3c5b8;--mudo:#8f9386;--placa:#0b6b3c;--linha:rgba(242,241,234,.12);--painel:rgba(16,19,15,.86);--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--corpo:Barlow,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;overflow:hidden;background:var(--fundo);color:var(--tinta);font:16px/1.45 var(--corpo);position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%}
+canvas#tela{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}button:focus-visible,select:focus-visible{outline:2px solid #e9c343;outline-offset:2px}
+[hidden]{display:none!important}
+#carga{position:fixed;inset:0;display:grid;place-content:center;gap:16px;background:var(--fundo);z-index:9;padding:24px;text-align:center}
+#carga h1,#menu h1{font:600 clamp(36px,5vw,52px)/1.02 var(--cond);margin:0}
+#carga .b{width:min(320px,80vw);height:4px;background:var(--linha);margin:auto}#carga .b i{display:block;height:100%;width:0;background:var(--tinta);transition:width .2s}
+#carga p{margin:0;color:var(--sec)}
+#menu{position:fixed;inset:0 auto 0 0;width:min(424px,100%);background:var(--painel);z-index:5;display:flex;flex-direction:column}#menu .rol{flex:1;overflow:auto;padding:32px 28px 24px;display:flex;flex-direction:column;gap:24px}#menu .pe{padding:16px 28px 20px;border-top:1px solid var(--linha)}
+#menu .sub{margin:8px 0 0;color:var(--sec)}
+#menu h2{font:500 18px/1.2 var(--corpo);margin:0 0 8px;color:var(--sec);font-size:14px}
+.lista{display:grid;gap:4px}.lista button{display:grid;grid-template-columns:1fr auto;gap:12px;text-align:left;padding:8px 12px;border-radius:8px;min-height:44px;align-items:center}
+.lista button span{color:var(--mudo);font-size:14px;font-variant-numeric:tabular-nums}.lista button:hover{background:rgba(242,241,234,.06)}
+.lista button[aria-pressed=true]{background:rgba(242,241,234,.13)}.lista button[aria-pressed=true] span{color:var(--sec)}
+.cores{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.cores button{width:36px;height:36px;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}.cores button[aria-pressed=true]{border-color:var(--tinta)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}.seg button{min-height:44px;border-radius:8px;color:var(--sec);background:rgba(242,241,234,.05);font-size:15px;padding:0 4px}.seg button[aria-pressed=true]{background:var(--tinta);color:#15180f}
+#ir{background:var(--placa);color:#fff;font:600 24px/1 var(--cond);min-height:56px;border-radius:8px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85);width:100%}#ir:hover{background:#0d7a45}
+#menu details{color:var(--mudo);font-size:14px}#menu details p{margin:8px 0 0}#menu summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.teclas{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;color:var(--sec);margin-top:8px}.teclas b{font-weight:500;color:var(--tinta)}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3;text-shadow:0 1px 3px rgba(0,0,0,.65)}
+#vel{position:absolute;right:32px;bottom:24px;width:232px;height:176px}#vel canvas{width:100%;height:100%}
+#mini{position:absolute;left:24px;bottom:24px;width:208px;height:208px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px rgba(242,241,234,.75),0 4px 16px rgba(0,0,0,.4)}#mini canvas{width:100%;height:100%}
+#topo{position:absolute;top:16px;left:50%;translate:-50% 0;width:min(620px,calc(100% - 32px));text-align:center}
+#lugar{font:600 24px/1.1 var(--cond)}#faixa{position:relative;height:30px;margin-top:8px}
+#faixa .l{position:absolute;left:0;right:0;top:8px;height:4px;display:flex;border-radius:2px;overflow:hidden}#faixa .l i{display:block;height:100%}
+#faixa b{position:absolute;top:3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--tinta);box-shadow:0 0 0 3px rgba(16,19,15,.7)}
+#faixa span{position:absolute;top:17px;font-size:13px;color:var(--tinta)}
+#aviso{position:absolute;left:50%;bottom:23%;translate:-50% 0;background:var(--painel);padding:10px 18px;border-radius:8px;font-size:17px;text-shadow:none;max-width:calc(100% - 32px);text-align:center}
+#fps{position:absolute;right:16px;top:14px;font:400 13px/1.4 var(--corpo);color:var(--tinta);font-variant-numeric:tabular-nums}
+#toque{position:fixed;inset:0;z-index:4;pointer-events:none;touch-action:none}#toque>*{pointer-events:auto;touch-action:none}
+#volante{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));width:176px;height:88px;border-radius:44px;background:rgba(16,19,15,.5);box-shadow:inset 0 0 0 2px rgba(242,241,234,.4)}#volante::before,#volante::after{content:"";position:absolute;top:50%;width:12px;height:12px;margin-top:-6px;border:solid rgba(242,241,234,.75);border-width:3px 0 0 3px}#volante::before{left:18px;rotate:-45deg}#volante::after{right:18px;rotate:135deg}
+#volante i{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:rgba(242,241,234,.9);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+#pedais{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:flex-end}#pedais button{width:76px;border-radius:18px;background:rgba(16,19,15,.55);box-shadow:inset 0 0 0 2px rgba(242,241,234,.5);font:600 18px/1 var(--cond);touch-action:none}#pedais [data-t=fr]{height:88px}#pedais [data-t=ac]{height:124px}#pedais [data-t=mao]{height:64px;width:64px;font-size:15px}
+#toque button.on{background:rgba(242,241,234,.85);color:#15180f}
+#acoes{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));display:flex;gap:8px}#acoes button{min-width:44px;height:44px;padding:0 12px;border-radius:12px;background:rgba(16,19,15,.6);font:500 15px/1 var(--corpo)}
+#grande{position:fixed;inset:0;background:var(--fundo);z-index:6}#grande canvas{width:100%;height:100%;display:block}#grande button{min-height:44px;padding:0 16px;border-radius:8px;background:rgba(242,241,234,.14);color:var(--tinta)}.dedo .mouse-so{display:none}#grande p{position:absolute;left:24px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0;color:var(--sec);font-size:14px}
+#aviso.tocar{pointer-events:auto;background:var(--placa);color:#fff;font-weight:500;padding:14px 22px}
+@media(max-width:760px){#lugar{font-size:20px}#menu .rol{padding:24px 18px}}
+#menu .rol{padding-top:calc(32px + env(safe-area-inset-top));padding-left:calc(28px + env(safe-area-inset-left));touch-action:pan-y;overscroll-behavior:contain}#menu .pe{padding-bottom:calc(20px + env(safe-area-inset-bottom));padding-left:calc(28px + env(safe-area-inset-left))}
+.dedo .teclas,.mouse .so-dedo{display:none}
+.dedo #mini{width:104px;height:104px;left:calc(12px + env(safe-area-inset-left));bottom:auto;top:calc(12px + env(safe-area-inset-top))}.dedo #vel{width:148px;height:112px;right:auto;left:50%;translate:-50% 0;bottom:calc(16px + env(safe-area-inset-bottom))}.dedo #topo{top:calc(12px + env(safe-area-inset-top));left:calc(136px + env(safe-area-inset-left));translate:none;width:min(420px,calc(100% - 470px - env(safe-area-inset-left) - env(safe-area-inset-right)))}.dedo #aviso{bottom:calc(150px + env(safe-area-inset-bottom))}.dedo #fps{top:auto;right:16px;bottom:4px}
+@media(orientation:portrait){.dedo #topo{top:calc(68px + env(safe-area-inset-top));width:calc(100% - 160px);left:auto;right:calc(20px + env(safe-area-inset-right));translate:none}.dedo #mini{width:84px;height:84px}#acoes button{padding:0 9px}#acoes{gap:6px}#pedais{gap:10px}#pedais [data-t=mao]{position:absolute;right:86px;bottom:100px;width:76px;height:52px}.dedo #vel{bottom:calc(168px + env(safe-area-inset-bottom))}.dedo #aviso{bottom:calc(290px + env(safe-area-inset-bottom));width:max-content}}
+@media(max-height:480px){#menu{width:min(460px,60%)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="tela"></canvas>
+<div id="carga"><h1>Souzel a Altamira</h1><p id="cargaTxt">Carregando o mapa real</p><div class="b"><i id="cargaB"></i></div></div>
+<div id="menu" hidden><div class="rol">
+ <div><h1>Souzel a Altamira</h1><p class="sub">160 km pela PA-167 e pela Transamazônica, com balsa no Xingu</p></div>
+ <section><h2>Carro</h2><div class="lista" id="mCarro"></div><div class="cores" id="mCor"></div></section>
+ <section><h2>Começar em</h2><div class="lista" id="mOnde"></div></section>
+ <section><h2>Hora</h2><div class="seg" id="mHora"></div></section>
+ <section><h2>Qualidade</h2><div class="seg" id="mQual"></div></section>
+ <div class="teclas"><b>W A S D ou setas</b><span>dirigir</span><b>Espaço</b><span>freio de mão</span><b>C</b><span>câmera (arraste o mouse para olhar)</span><b>F, H</b><span>farol, buzina</span><b>T</b><span>avançar a hora</span><b>M</b><span>mapa</span><b>R</b><span>voltar para a pista</span><b>Enter</b><span>balsa</span><b>Esc</b><span>menu</span></div>
+ <div class="so-dedo" style="font-size:14px;color:var(--sec)">Arraste o volante com o polegar esquerdo e pise com o direito. Sem acelerar, segurar o freio dá ré. Deitado fica melhor.</div>
+ <details><summary>O que muda em cada qualidade</summary><p>Leve: desenha o mínimo, para placa de vídeo integrada e celular. Média: mais longe, com texturas em relevo e molduras nas casas. Alta: materiais físicos (PBR), duas sombras do sol, reflexo planar no rio, luz volumétrica, brilho HDR, desfoque de movimento e refração na lente. Pede placa de vídeo dedicada.</p><p>Nuvens volumétricas, poeira, fumaça de pneu e facho dos faróis aparecem em todas.</p></details>
+ <details><summary>Colocar na tela do iPhone</summary><p>Abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início. O jogo vira um ícone, abre em tela cheia e funciona sem internet depois da primeira vez.</p></details>
+ <details><summary>De onde vem o mapa</summary><p>Contorno e posição dos prédios, ruas, rios e torres: Overture Maps Foundation, com dados © OpenStreetMap contributors (ODbL) e Google Open Buildings (CC BY 4.0). Altura dos prédios: Google Open Buildings 2.5D Temporal, 2023 (CC BY 4.0). Chão das cidades, cor dos telhados e árvores: satélite CBERS-4A, câmera WPM, 2025 e 2026, INPE (CC BY-SA), com cor ajustada e casas apagadas do chão. Nomes dos lugares: Overture Maps, com Meta e Foursquare. Mata: ESA WorldCover 2020. Relevo: Terrain Tiles da Mapzen/AWS, com SRTM (NASA/USGS).</p><p>Desenho das fachadas, cor das paredes, placas de trânsito e as árvores fora das cidades são inventados. Um nome pode cair no prédio vizinho. Os carros são modelos originais, sem marca. Feito com Three.js (MIT).</p></details>
+</div><div class="pe"><button id="ir">Dirigir</button></div></div>
+<div id="hud" hidden><div id="topo"><div id="lugar"></div><div id="faixa"></div></div><div id="mini"><canvas width="416" height="416"></canvas></div><div id="vel"><canvas width="464" height="352"></canvas></div><div id="aviso" hidden></div><div id="fps"></div></div>
+<div id="toque" hidden><div id="acoes"><button data-a="cam">Câmera</button><button data-a="volta">Pista</button><button data-a="mapa">Mapa</button><button data-a="menu">Menu</button></div><div id="volante" role="slider" aria-label="Volante" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i></i></div><div id="pedais"><button data-t="mao">Mão</button><button data-t="fr">Freio</button><button data-t="ac">Acelera</button></div></div>
+<div id="grande" hidden><canvas></canvas><p>Clique numa parte da estrada para ir até lá. <span class="mouse-so">M ou Esc fecha.</span> <button id="fechaMapa">Fechar</button></p></div>
+<script type="module" src="js/jogo.js"></script>
+<script>navigator.serviceWorker?.register('sw.js')</script>
+</body></html>

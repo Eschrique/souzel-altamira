@@ -1,0 +1,87 @@
+// Casas e comércios: contorno, posição, altura, cor do telhado e nomes reais; cor da parede e desenho da fachada inventados
+import * as T from './three.module.min.js';
+import {mat,fosco} from './ceu.js';
+import {rnd,sm,lim} from './mapa.js';
+const PAL=[[.86,.83,.75],[.90,.88,.84],[.78,.62,.42],[.70,.48,.33],[.55,.68,.72],[.62,.73,.60],[.88,.76,.50],[.80,.55,.50],[.74,.72,.69],[.93,.90,.80],[.50,.62,.75],[.83,.70,.62],[.66,.36,.27],[.58,.70,.50]];
+const TOLDO=[[.10,.25,.55],[.62,.10,.08],[.05,.40,.25],[.75,.45,.05],[.85,.85,.85]];
+const TELHA=[.284,.076,.03],FIBRO=[.196,.188,.171];
+let mt=null;casas.uNoite={value:0};
+export function iniciaCasas(tex){
+ mt=mat(fosco({vertexColors:true,roughness:.9}),sh=>{Object.assign(sh.uniforms,{t0:{value:tex.reboco},t1:{value:tex.telha},t2:{value:tex.fibro},t3:{value:tex.aberturas},t1n:{value:tex.telha_n},t0n:{value:tex.reboco_n},t3n:{value:tex.aberturas_n},uN:casas.uNoite});
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 uv2;attribute vec2 aL;varying vec2 vU,vL;varying vec3 vT;').replace('#include <begin_vertex>','#include <begin_vertex>\nvU=uv2;vL=aL;vT=normalMatrix*normalize(cross(vec3(0.,1.,.001),normal));');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vU,vL;varying vec3 vT;uniform sampler2D t0,t1,t2,t3,t1n,t0n,t3n;uniform float uN;float gR,gE;vec3 gB;').replace('#include <map_fragment>',`
+   vec3 a0=texture2D(t0,vU/3.).rgb,a1=texture2D(t1,vU/2.).rgb,a2=texture2D(t2,vU/2.).rgb,a3=texture2D(t3,vU).rgb;int l=int(vL.x+.5);gE=0.;gR=.9;gB=vec3(0.);
+   if(l==0){float suj=smoothstep(.9,0.,vL.y);a0=mix(vec3(.88),a0,.55);diffuseColor.rgb=a0*mix(vec3(1.),vec3(.62,.50,.40),suj*.55*a0.r);vec3 q=texture2D(t0n,vU/3.).xyz;gB=vec3(q.xy*2.-1.,0.)*.8;gR=q.z;}
+   else if(l==1){diffuseColor.rgb=mix(vec3(dot(a1,vec3(2.56))),a1*vec3(3.5,13.,33.),.12);gB=texture2D(t1n,vU/2.).xyz*2.-1.;}else if(l==2){diffuseColor.rgb=mix(vec3(1.),a2*vec3(5.1,5.3,5.8),.7);gB.x=sin(vU.x*34.55)*.45;gR=mix(.72,.42,smoothstep(.25,.6,dot(vColor,vec3(.333))));}
+   else{diffuseColor.rgb=a3;float v=smoothstep(.30,.12,max(a3.r,a3.g));gR=mix(.65,.08,v);gE=v*vL.y;gB.xy=(texture2D(t3n,vU).xy*2.-1.)*.9;}
+  `).replace('#include <color_fragment>','if(vL.x<2.5)diffuseColor.rgb*=vColor;').replace('#include <roughnessmap_fragment>','float roughnessFactor=gR;')
+  .replace('#include <normal_fragment_maps>','if(gB!=vec3(0.)){vec3 t=normalize(vT);normal=normalize(normal+t*gB.x*.8+cross(normal,t)*gB.y*.5);}')
+  .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vec3(1.,.66,.30)*gE*uN*1.6;');},'casa');
+}
+// placa com o nome real de cada lugar, uma textura por quadra
+const CORES=[['#b3261e','#fff'],['#f2c200','#1a1a1a'],['#0d4f8b','#fff'],['#f4f4ef','#b3261e'],['#16713b','#fff'],['#f4f4ef','#0d4f8b'],['#e46a11','#fff'],['#26282b','#f2c200'],['#f4f4ef','#1f5b34']];
+function pinta(nomes){const n=Math.ceil(nomes.length/2),c=document.createElement('canvas');c.width=1024;c.height=n*64;const x=c.getContext('2d');x.textAlign='center';x.textBaseline='middle';nomes.forEach((p,i)=>{const X=i%2*512,Y=(i>>1)*64,[a,b]=CORES[Math.floor(rnd(p.length,p.charCodeAt(1)*31+p.charCodeAt(2)*7+p.charCodeAt(0),5)*CORES.length)];x.fillStyle=a;x.fillRect(X,Y,512,64);x.fillStyle=b;let f=46;do x.font=`${i%3?700:900} ${f}px "Arial Narrow",Arial,sans-serif`;while(x.measureText(p).width>484&&(f-=2)>16);x.fillText(p,X+256,Y+34,488)});
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return mat(fosco({map:t,roughness:.55}),sh=>{sh.uniforms.uN=casas.uNoite;sh.fragmentShader='uniform float uN;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*uN*.8;')},'letr')}
+export function casas(Mu,tx,tz){const M=Mu.mapa,malha=Mu.qual.malha||0,ref=M.PT.get((tx-M.g.gx/256)*4096+tz-M.g.gz/256);const x0=tx*256,z0=tz*256,P=[],N=[],V=[],C=[],L=[],I=[],sol=[],lp=[],lu=[],li=[],ln=[],nomes=[];
+ if(!ref)return null;
+ const quad=(a,b,c,d,n,uv,cor,l,y=1)=>{const o=P.length/3;for(const p of[a,b,c,d]){P.push(p[0]-x0,p[1],p[2]-z0);N.push(n[0],n[1],n[2]);C.push(cor[0],cor[1],cor[2])}for(let i=0;i<8;i+=2)V.push(uv[i],uv[i+1]);if(Array.isArray(y))for(const v of y)L.push(l,v);else L.push(l,y,l,y,l,y,l,y);const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],wx=c[0]-a[0],wy=c[1]-a[1],wz=c[2]-a[2];if((uy*wz-uz*wy)*n[0]+(uz*wx-ux*wz)*n[1]+(ux*wy-uy*wx)*n[2]>=0)I.push(o,o+1,o+2,o,o+2,o+3);else I.push(o,o+2,o+1,o,o+3,o+2)};
+ const lug=(M.LT.get((tx-M.g.gx/256)*4096+tz-M.g.gz/256)||[]).slice(),B=M.PB,lista=[];
+ for(let k=0;k<ref[1];k++){const o=(ref[0]+k)*7,t=B[o+5]&255,c=B[o+6];lista.push({x:x0+B[o]/256,z:z0+B[o+1]/256,w:B[o+2]/50,d:B[o+3]/50,a:(B[o+4]&8191)/8191*Math.PI,k:B[o+4]>>13,h:(B[o+5]>>8)/4,pai:t&1?lista.findLast(b=>!b.pai):null,tel:t>>1&3,cor:c?[(c>>11)/31,(c>>5&63)/63,(c&31)/31].map(v=>v*v*(.7*v+.3)):null})}
+ for(const l of lug.sort((a,b)=>b[4]-a[4])){let b=null,bd=40;for(const c of lista){if(c.pai||c.w*c.d<25||c.ns?.length>=Math.max(1,Math.floor(c.w/5)))continue;const u=Math.cos(c.a),v=Math.sin(c.a),dx=l[0]-c.x,dz=l[1]-c.z,d=Math.hypot(Math.max(0,Math.abs(dx*u+dz*v)-c.w/2),Math.max(0,Math.abs(dz*u-dx*v)-c.d/2));if(d<bd){bd=d;b=c}}if(b){(b.ns??=[]).push(l[3]);b.t??=l[2]}}
+ for(const b of lista){const r=(k)=>rnd(b.x*10,b.z*10,k),ar=b.w*b.d,ca=Math.cos(b.a),sa=Math.sin(b.a);const loc=(u,v)=>[b.x+u*ca-v*sa,b.z+u*sa+v*ca];const w=b.w/2,d=b.d/2;
+  const hs=[loc(-w,-d),loc(w,-d),loc(w,d),loc(-w,d)].map(p=>M.H(p[0],p[1]));const hm=Math.max(...hs),hn=Math.min(...hs);if(hn<M.nivel(b.x,b.z)+.1)continue;const nr=M.naRota(b.x,b.z);if(nr&&nr.d<Math.min(w,d)+M.meia(nr.i)+.5)continue;
+  const rua=M.rua(b.x,b.z,50),urb=M.cobre(b.x,b.z,2);const cen=rua&&rua.s.k<=2&&urb>.5;
+  const pai=b.pai,igr=!pai&&(b.k===2||b.t==='i'),pub=!igr&&(b.k===1||b.t==='e'),com=!pai&&!igr&&!pub&&(b.t||b.k===3||(cen&&r(1)<.42&&ar>45)),galp=!pub&&!igr&&(b.k===4||ar>420),cob=b.k===5;
+  // altura medida por satélite: até 6,2 m é térreo, até 9 m tem dois andares
+  const hh=b.h>=2.4?b.h:3.4+r(4)*1.4,and=galp&&hh<12||cob||igr?1:hh<6.2?1:hh<9?2:Math.round((hh-1)/3.1),alt=cob?4.2:and>1?hh-.9:galp||igr?lim(hh-1,3.6,12):lim(hh-1.5,2.7,4.1),pe=alt/and,y0=(hm*.6+hn*.4)+.12,y1=y0+alt;
+  const pobre=urb<.35&&r(5)<.55;let cor=PAL[Math.floor(r(6)*PAL.length)];if(pub)cor=[.88,.86,.80];if(pobre)cor=r(7)<.5?[.46,.33,.22]:[.62,.60,.55];if(galp)cor=[.80,.80,.78];const mu=.84+r(8)*.2;cor=pai?.c0||cor.map(c=>c*mu);b.c0=cor;
+  // frente = lado virado para a rua
+  let fr=0;if(rua){let bs=-9;for(let f=0;f<4;f++){const n=[[0,-1],[1,0],[0,1],[-1,0]][f],nx=n[0]*ca-n[1]*sa,nz=n[0]*sa+n[1]*ca,l=Math.hypot(rua.px,rua.pz)||1,s=-(nx*rua.px+nz*rua.pz)/l;if(s>bs){bs=s;fr=f}}}
+  const cant=[[-w,-d],[w,-d],[w,d],[-w,d]];const plat=b.tel!==1&&(com&&!galp&&b.tel===0||and>1&&r(9)<.55);const yt=plat?y1+.9:y1;
+  for(let f=0;f<4;f++){const A=cant[f],Q=cant[(f+1)%4],p=loc(...A),q=loc(...Q),ex=(Q[0]-A[0]),ez=(Q[1]-A[1]),W=Math.hypot(ex,ez),n=[[0,-1],[1,0],[0,1],[-1,0]][f],nn=[n[0]*ca-n[1]*sa,0,n[0]*sa+n[1]*ca];const yb=hn-.6;
+   if(cob){continue}
+   quad([p[0],yb,p[1]],[p[0],yt,p[1]],[q[0],yt,q[1]],[q[0],yb,q[1]],nn,[0,yb-y0,0,yt-y0,W,yt-y0,W,yb-y0],cor,0,[yb-y0,yt-y0,yt-y0,yb-y0]);
+   const tx_=(q[0]-p[0])/W,tz_=(q[1]-p[1])/W;const ab=(c,yy,ww,hh,cel,acende)=>{if(ww>W-.3)return;const e=.045,X=p[0]+tx_*c+nn[0]*e,Z=p[1]+tz_*c+nn[2]*e,ax=X-tx_*ww/2,az=Z-tz_*ww/2,bx=X+tx_*ww/2,bz=Z+tz_*ww/2,cu=(cel%4)/4,cv=1-(Math.floor(cel/4)+1)/4,g=.004;quad([ax,yy,az],[ax,yy+hh,az],[bx,yy+hh,bz],[bx,yy,bz],nn,[cu+g,cv+g,cu+g,cv+.25-g,cu+.25-g,cv+.25-g,cu+.25-g,cv+g],[1,1,1],3,acende?1:0);
+    // moldura, peitoril e verga em relevo
+    if(malha&&hh<2.4){const br=(u,y,l,h,pr,k)=>{const x0_=p[0]+tx_*(c+u-l/2),z0_=p[1]+tz_*(c+u-l/2),x1_=x0_+tx_*l,z1_=z0_+tz_*l,nx=nn[0]*pr,nz=nn[2]*pr,F=[[x0_+nx,y,z0_+nz],[x0_+nx,y+h,z0_+nz],[x1_+nx,y+h,z1_+nz],[x1_+nx,y,z1_+nz]],U4=[0,0,0,h,l,h,l,0];quad(...F,nn,U4,k,0,2);if(l>h){quad(F[1],[x0_,y+h,z0_],[x1_,y+h,z1_],F[2],[0,1,0],U4,k,0,2);quad(F[0],[x0_,y,z0_],[x1_,y,z1_],F[3],[0,-1,0],U4,k,0,2)}else for(const [i,s] of[[0,-1],[3,1]]){const e=i?[x1_,z1_]:[x0_,z0_];quad(F[i],F[i?2:1],[e[0],y+h,e[1]],[e[0],y,e[1]],[tx_*s,0,tz_*s],U4,k,0,2)}};
+     const k=cor.map(v=>Math.min(.9,v*1.12+.04));br(0,yy+hh,ww+.16,.08,.07,k);if(cel>3)br(0,yy-.07,ww+.18,.07,.12,k);if(malha>1)for(const s of[-1,1])br(s*(ww/2+.035),yy,.07,hh,.06,k)}};
+   const jan=pub?5:[4,5,6,7,15][Math.floor(r(10)*5)],por=[0,1,2,3][Math.floor(r(11)*4)];
+   if(f===fr&&b.ns)b.ns.forEach((nome,k)=>{const lw=Math.min(W/b.ns.length-.3,galp?8:6),lh=lw/8;if(lw<1.4)return;const c=(k+.5)*W/b.ns.length,X=p[0]+tx_*c+nn[0]*.12,Z=p[1]+tz_*c+nn[2]*.12,yy=com&&!galp?Math.min(y0+3.05,yt-lh+.25):Math.max(y0+2.5,Math.min(y1-lh-.15,y0+4.4)),o=lp.length/3,i=nomes.push(nome)-1;
+    lp.push(X-tx_*lw/2-x0,yy,Z-tz_*lw/2-z0,X-tx_*lw/2-x0,yy+lh,Z-tz_*lw/2-z0,X+tx_*lw/2-x0,yy+lh,Z+tz_*lw/2-z0,X+tx_*lw/2-x0,yy,Z+tz_*lw/2-z0);for(let e=0;e<4;e++)ln.push(...nn);for(const [u,v] of [[1,1],[1,0],[0,0],[0,1]])lu.push(i%2+u,(i>>1)+v);li.push(o,o+1,o+2,o,o+2,o+3)});
+   for(let a=0;a<and;a++){const yb2=y0+a*pe;
+    if(f===fr&&a===0&&!pai&&(com||galp)){const nq=Math.max(1,Math.floor(W/3.6));for(let k=0;k<nq;k++){const c=(k+.5)*W/nq,t=r(20+k);ab(c,y0+.02,Math.min(3,W/nq-.5),galp?3.8:2.6,t<.45?14:t<.75?8:t<.88?9:10,t<.45&&r(30+k)<.8)}
+     // marquise
+     if(!galp){const s=1.1,tc=TOLDO[Math.floor(r(12)*5)],yy=y0+2.95,a1=[p[0]+nn[0]*s,yy-.25,p[1]+nn[2]*s],b1=[q[0]+nn[0]*s,yy-.25,q[1]+nn[2]*s],up=[nn[0]*.2,.97,nn[2]*.2];quad([p[0],yy,p[1]],[q[0],yy,q[1]].slice(),b1,a1,up,[0,0,0,W,1,W,1,0],tc,0,2);quad(a1,b1,[p[0]+(q[0]-p[0])+nn[0]*s,yy-.5,q[1]+nn[2]*s],[a1[0],yy-.5,a1[2]],nn,[0,0,W,0,W,.3,0,.3],tc,0,2);     }}
+    else if(f===fr&&a===0&&!pai){if(igr){ab(W/2,y0,2,2.9,3);if(W>7){ab(W/2-2.6,y0+1.2,.9,1.7,7,r(14)<.5);ab(W/2+2.6,y0+1.2,.9,1.7,7,r(14)<.5)}}else{const c=W*(.3+.4*r(15));ab(c,y0,.92,2.12,por);if(c-2.2>.8)ab(c-2.2,y0+1,1.35,1.1,jan,r(16)<.5);if(c+2.2<W-.8)ab(c+2.2,y0+1,1.35,1.1,jan,r(17)<.5);if(W>9&&c+5<W-1.2)ab(c+5,y0,2.4,2.2,[11,12,13,8][Math.floor(r(18)*4)])}}
+    else{const nj=Math.min(6,Math.floor(W/3.6));for(let k=0;k<nj;k++)if(f===fr||r(40+f*7+k)<.62)ab((k+.5)*W/nj,yb2+1,galp?1.6:1.25,galp?.7:1.1,jan,r(50+k+a*9+f)<.42)}}}
+  // telhado
+  const tel=b.tel||(galp||pobre&&r(19)<.6||cob?2:r(19)<.5?1:2),me=tel===1?TELHA:FIBRO,ct=b.cor?b.cor.map((v,i)=>lim(v*(tel===1?[1.2,.92,.74][i]:.95),.03,.75)):pai?.ct||me;b.ct=ct;
+  if(plat){const e=y1+.12,c=[loc(-w,-d),loc(w,-d),loc(w,d),loc(-w,d)];quad([c[0][0],e,c[0][1]],[c[3][0],e,c[3][1]],[c[2][0],e,c[2][1]],[c[1][0],e,c[1][1]],[0,1,0],[0,0,0,b.d,b.w,b.d,b.w,0],ct,0,2)}
+  else{const inc=tel===1?.36:.17,bl=.55,ww=w+bl,dd=d+bl,ry=yt+d*inc,ey=yt-bl*inc,quatro=!galp&&!igr&&r(22)<.35&&b.w>b.d*1.05;const hip=quatro?Math.min(dd,ww*.9):0;const l1=Math.hypot(dd,dd*inc);const e0=loc(-ww,-dd),e1=loc(ww,-dd),e2=loc(ww,dd),e3=loc(-ww,dd),c0=loc(-ww+hip,0),c1=loc(ww-hip,0);const ni=1/Math.hypot(1,inc),n1=[sa*inc*ni,ni,-ca*inc*ni],n2=[-n1[0],ni,-n1[2]];
+   quad([e0[0],ey,e0[1]],[c0[0],ry,c0[1]],[c1[0],ry,c1[1]],[e1[0],ey,e1[1]],n1,[0,0,hip,l1,2*ww-hip,l1,2*ww,0],ct,tel);quad([e2[0],ey,e2[1]],[c1[0],ry,c1[1]],[c0[0],ry,c0[1]],[e3[0],ey,e3[1]],n2,[0,0,hip,l1,2*ww-hip,l1,2*ww,0],ct,tel);
+   if(malha&&!cob){const k=ct.map(v=>v*.82),o=.13,a=[c0[0],ry+.05,c0[1]],e=[c1[0],ry+.05,c1[1]],l=2*(ww-hip);for(const [s,n] of[[-1,n1],[1,n2]]){const x=-sa*s*o,z=ca*s*o;quad([a[0]+x,ry-o*inc+.02,a[2]+z],a,e,[e[0]+x,ry-o*inc+.02,e[2]+z],n,[0,0,0,.2,l,.2,l,0],k,0,2)}}
+   if(quatro){const inh=(ry-ey)/hip,nh=1/Math.hypot(1,inh),a1=[-ca*inh*nh,nh,-sa*inh*nh],a2=[ca*inh*nh,nh,sa*inh*nh];quad([e3[0],ey,e3[1]],[c0[0],ry,c0[1]],[c0[0],ry,c0[1]],[e0[0],ey,e0[1]],a1,[0,0,dd,l1,dd,l1,2*dd,0],ct,tel);quad([e1[0],ey,e1[1]],[c1[0],ry,c1[1]],[c1[0],ry,c1[1]],[e2[0],ey,e2[1]],a2,[0,0,dd,l1,dd,l1,2*dd,0],ct,tel)}
+   else if(!cob){for(const s of[-1,1]){const a=loc(s*w,-s*d),bb=loc(s*w,s*d),t=loc(s*w,0),n=[s*ca,0,s*sa];quad([a[0],yt,a[1]],[t[0],ry-.03,t[1]],[t[0],ry-.03,t[1]],[bb[0],yt,bb[1]],n,[0,alt,d,alt+d*inc,d,alt+d*inc,b.d,alt],cor,0,3)}}
+   // testeira do beiral
+   for(const [a,bb,n] of [[e0,e1,[sa,0,-ca]],[e2,e3,[-sa,0,ca]]])quad([a[0],ey-.16,a[1]],[a[0],ey,a[1]],[bb[0],ey,bb[1]],[bb[0],ey-.16,bb[1]],n,[0,0,0,.1,2,.1,2,0],[.35,.27,.2],0,2);
+   if(cob)for(const [u,v] of cant){const c=loc(u*.95,v*.95);cil(quad,c[0],hn-.3,c[1],.09,yt-hn+.3,[.6,.6,.6],5)}}
+  // torre das igrejas maiores e cobertura dos postos
+  if(igr&&ar>150&&/catedral|par[oó]quia|matriz|nossa|s[aã]o |santu|imacul|prelaz/i.test(b.ns?.[0]||'')){const n=[[0,-1],[1,0],[0,1],[-1,0]][fr],lz=(fr%2?d:w)-1.6,ax=fr%2?0:1,t=1.6,c=[n[0]*(w-1.4)+ax*lz,n[1]*(d-1.4)+(1-ax)*lz],yt2=y1+7.5,k=[[-t,-t],[t,-t],[t,t],[-t,t]].map(e=>loc(c[0]+e[0],c[1]+e[1])),m=loc(...c),cl=cor.map(v=>Math.min(.95,v*1.05));
+   for(let i=0;i<4;i++){const a=k[i],q=k[(i+1)%4],o=[(a[0]+q[0])/2-m[0],0,(a[1]+q[1])/2-m[1]],l=Math.hypot(o[0],o[2]),nn=[o[0]/l,0,o[2]/l];quad([a[0],hn-.5,a[1]],[a[0],yt2,a[1]],[q[0],yt2,q[1]],[q[0],hn-.5,q[1]],nn,[0,0,0,yt2-hn,3.2,yt2-hn,3.2,0],cl,0,3);quad([a[0],yt2,a[1]],[m[0],yt2+3.6,m[1]],[m[0],yt2+3.6,m[1]],[q[0],yt2,q[1]],[nn[0]*.9,.42,nn[2]*.9],[0,0,1.6,4,1.6,4,3.2,0],[.34,.13,.07],1)}
+   const cz=(du,y,h,l)=>{const a=loc(c[0]-l,c[1]),q=loc(c[0]+l,c[1]);quad([a[0],y,a[1]],[a[0],y+h,a[1]],[q[0],y+h,q[1]],[q[0],y,q[1]],[sa,0,-ca],[0,0,0,1,1,1,1,0],[.9,.9,.9],0,2);quad([q[0],y,q[1]],[q[0],y+h,q[1]],[a[0],y+h,a[1]],[a[0],y,a[1]],[-sa,0,ca],[0,0,0,1,1,1,1,0],[.9,.9,.9],0,2)};cz(0,yt2+3.4,1.7,.07);cz(0,yt2+4.4,.14,.5)}
+  if(b.t==='p'&&rua){const l=Math.hypot(rua.px,rua.pz)||1,ux=-rua.px/l,uz=-rua.pz/l,lv=rua.b-Math.min(w,d);if(lv>7){const p=Math.min(lv-2.5,9)/2,m=[b.x+ux*(rua.b-p-1.6),b.z+uz*(rua.b-p-1.6)],L2=Math.min(8,Math.max(w,d)),k=[[-L2,-p],[L2,-p],[L2,p],[-L2,p]].map(([u,v])=>[m[0]-uz*u+ux*v,m[1]+ux*u+uz*v]),yy=M.H(...m)+4.9;
+   const T_=k.map(e=>[e[0],yy+.7,e[1]]),B_=k.map(e=>[e[0],yy,e[1]]);quad(T_[0],T_[1],T_[2],T_[3],[0,1,0],[0,0,1,0,1,1,0,1],[.8,.8,.8],0,2);quad(B_[0],B_[1],B_[2],B_[3],[0,-1,0],[0,0,1,0,1,1,0,1],[.85,.85,.85],0,2);for(let i=0;i<4;i++){const a=k[i],q=k[(i+1)%4],n=[a[1]-q[1],0,q[0]-a[0]],e=Math.hypot(n[0],n[2]),g=(n[0]*((a[0]+q[0])/2-m[0])+n[2]*((a[1]+q[1])/2-m[1]))<0?-1/e:1/e;quad(B_[i],T_[i],T_[(i+1)%4],B_[(i+1)%4],[n[0]*g,0,n[2]*g],[0,0,0,1,1,1,1,0],TOLDO[Math.floor(r(28)*4)],0,2)}
+   for(const u of[-.6,.6]){const c=[m[0]-uz*u*L2,m[1]+ux*u*L2];cil(quad,c[0],yy-5.2,c[1],.16,5.2,[.75,.75,.75],6);sol.push({x:c[0],z:c[1],r:.25,y0:yy-5,y1:yy})}}}
+  // caixa d'água azul
+  if(!galp&&!cob&&!igr&&!pobre&&ar>40&&r(23)<.30){const c=loc((r(24)-.5)*w,plat?0:d*.35),yy=plat?y1+.1:yt+d*.1;cil(quad,c[0],yy,c[1],.52,plat?1.2:1.5,[.055,.18,.50],10,true)}
+  // muro na frente
+  if(rua&&!pai&&!com&&!galp&&!cob&&!igr&&urb>.42&&rua.b>d*.5+3.4&&rua.b<16&&rua.s.k<=4&&r(25)<.6){const n=[[0,-1],[1,0],[0,1],[-1,0]][fr],nx=n[0]*ca-n[1]*sa,nz=n[0]*sa+n[1]*ca,fx=-rua.px,fz=-rua.pz,fl=Math.hypot(fx,fz),ux=fx/fl,uz=fz/fl,di=rua.b-2.35;const mx=b.x+ux*di,mz=b.z+uz*di,ex=-uz,ez=ux,W=(fr%2?b.d:b.w)+2.2,a=[mx-ex*W/2,mz-ez*W/2],q=[mx+ex*W/2,mz+ez*W/2];const liv=[a,q,[mx,mz]].every(p=>{const o=M.rua(p[0],p[1],1);const rr=M.naRota(p[0],p[1]);return!o&&!(rr&&rr.d<M.meia(rr.i)+1.5)})&&di>Math.min(w,d)+.8;
+   if(liv){const h=2,yb=Math.min(M.H(...a),M.H(...q))-.3,yy=Math.max(M.H(...a),M.H(...q))+h,cm=PAL[Math.floor(r(26)*PAL.length)].map(c=>c*.93),e=.08;const A=[a[0]+ux*e,a[1]+uz*e],Q=[q[0]+ux*e,q[1]+uz*e],A2=[a[0]-ux*e,a[1]-uz*e],Q2=[q[0]-ux*e,q[1]-uz*e];const pp=(p,y)=>[p[0],y,p[1]];
+    quad(pp(Q,yb),pp(Q,yy),pp(A,yy),pp(A,yb),[ux,0,uz],[0,0,0,h,W,h,W,0],cm,0,[0,h,h,0]);quad(pp(A2,yb),pp(A2,yy),pp(Q2,yy),pp(Q2,yb),[-ux,0,-uz],[0,0,0,h,W,h,W,0],cm,0,[0,h,h,0]);quad(pp(A2,yy),pp(A,yy),pp(Q,yy),pp(Q2,yy),[0,1,0],[0,0,0,.1,W,.1,W,0],cm,0,2);
+    const c=[mx+ex*W*.2+ux*(e+.03),mz+ez*W*.2+uz*(e+.03)],gw=2.6,ce=[11,12,13][Math.floor(r(27)*3)],cu=(ce%4)/4,cv=1-(Math.floor(ce/4)+1)/4,yg=M.H(c[0],c[1]);quad([c[0]+ex*gw/2,yg,c[1]+ez*gw/2],[c[0]+ex*gw/2,yy-.05,c[1]+ez*gw/2],[c[0]-ex*gw/2,yy-.05,c[1]-ez*gw/2],[c[0]-ex*gw/2,yg,c[1]-ez*gw/2],[ux,0,uz],[cu,cv,cu,cv+.25,cu+.25,cv+.25,cu+.25,cv],[1,1,1],3,0);
+    sol.push({x:mx,z:mz,w:W/2,d:.12,a:Math.atan2(ez,ex),y0:yb,y1:yy})}}
+  if(!cob)sol.push({x:b.x,z:b.z,w,d,a:b.a,y0:hn-1,y1:y1})}
+ if(!I.length)return null;const g=new T.BufferGeometry();const f=(n,a,k)=>g.setAttribute(n,new T.Float32BufferAttribute(a,k));f('position',P,3);f('normal',N,3);f('uv2',V,2);f('color',C,3);f('aL',L,2);g.setIndex(I);const m=new T.Mesh(g,mt);m.castShadow=m.receiveShadow=true;m.userData.som=true;const meshes=[m];
+ if(li.length){const H=Math.ceil(nomes.length/2);for(let i=0;i<lu.length;i+=2){lu[i]/=2;lu[i+1]=1-lu[i+1]/H}const h=new T.BufferGeometry();h.setAttribute('position',new T.Float32BufferAttribute(lp,3));h.setAttribute('normal',new T.Float32BufferAttribute(ln,3));h.setAttribute('uv',new T.Float32BufferAttribute(lu,2));h.setIndex(li);const l=new T.Mesh(h,pinta(nomes));l.userData.placa=true;meshes.push(l)}
+ return{meshes,sol}}
+function cil(quad,x,y,z,r,h,c,n,topo){for(let i=0;i<n;i++){const a=i/n*6.2832,b=(i+1)/n*6.2832,p=[x+Math.cos(a)*r,z+Math.sin(a)*r],q=[x+Math.cos(b)*r,z+Math.sin(b)*r],m=(a+b)/2;quad([q[0],y,q[1]],[q[0],y+h,q[1]],[p[0],y+h,p[1]],[p[0],y,p[1]],[Math.cos(m),0,Math.sin(m)],[0,0,0,h,.5,h,.5,0],c,0,2);if(topo)quad([p[0],y+h,p[1]],[q[0],y+h,q[1]],[x,y+h+.12,z],[x,y+h+.12,z],[0,1,0],[0,0,.1,0,.1,.1,0,.1],c,0,2)}}
