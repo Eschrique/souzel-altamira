@@ -50,6 +50,19 @@ export function torre(g, x, z, r, fator, giro = 1) {
   return [x - w / 2 - 1.5, x + w / 2 + 1.5, z - d / 2 - 1.5, z + d / 2 + 1.5];
 }
 
+// hotel da avenida da praia: baixo, em cor clara, com faixas, quina de vidro, torre central e néon. A frente olha para o mar, em +x
+const NEON = [0xff5f7e, 0x4fd6e0, 0xffb347, 0x9a7bff, 0x63e39a], CLARAS = [0xe9b9a6, 0xa9d0c6, 0xefe0b6, 0xb9cfe4, 0xe7c3cf, 0xf0ebdd, 0xcfe0b8];
+export function hotel(g, x, z, r) {
+  const d = 17.5, w = 38 + r() * 8, n = 3 + Math.floor(r() * 5), h = 3.3, X = x + 31 - w / 2 - 4, c = pega(CLARAS, r), alt = 4.4 + n * h, f = X + w / 2, br = { c: 0xf1ede2, m: M.reboco }, ne = { c: pega(NEON, r), m: M.luz }, p = { c, m: M.reboco, topo: teto };
+  g.caixa(62, 0.1, 20, x, 0.13, z, conc); g.caixa(w - 0.6, 4.2, d - 0.6, X, 0.2, z, { c: 0x4a4d4c, m: M.vitrine, topo: teto }); g.caixa(w, n * h, d, X, 4.4, z, { c, m: M.janelas, topo: teto });
+  for (let k = 0; k <= n; k++) { g.caixa(w + 1.1, 0.22, d + 0.5, X, 4.3 + k * h, z, br); if (k < n) for (const s of [-1, 1]) g.caixa(1.3, 0.12, d * 0.36, f + 0.6, 4.4 + k * h + 2.6, z + s * d * 0.29, br); }
+  g.caixa(1.5, alt + 2.6, 3.4, f + 0.35, 0.2, z, p); for (const s of [-0.9, 0, 0.9]) g.caixa(0.5, alt + 3.8 - Math.abs(s) * 1.2, 0.35, f + 1.1, 0.2, z + s, br);
+  for (const s of [-1.45, 1.45]) g.caixa(0.1, alt - 2.4, 0.1, f + 1.15, 4.6, z + s, ne); g.caixa(0.1, 0.1, d + 0.3, f + 0.62, 4.62, z, ne); g.caixa(0.1, 0.1, d + 0.3, f + 0.62, alt + 0.02, z, ne);
+  g.caixa(4.2, 0.3, d * 0.8, f + 2.1, 3.7, z, br); for (const s of [-1, 1]) for (const k of [0.16, 0.38]) g.cil(0.16, 3.5, f + 3.9, 0.2, z + s * d * k, br, 0.16, 10);
+  cobertura(g, w, d, X, alt + 0.1, z, r, c);
+  return [X - w / 2, f + 1.2, z - d / 2, z + d / 2];
+}
+
 export function casa(g, x, z, r, giro) {
   const w = 10 + r() * 3, d = 9 + r() * 3, dois = r() > 0.55, h = dois ? 6.4 : 3.3, c = pega([0xd2c3a3, 0xb9c1b3, 0xc9a48a, 0xd8d3c6, 0x9fb0b5, 0xc0966a, 0xa8b59a], r), telha = { c: pega([0xa8553a, 0x8f4a35, 0x9c5f45], r), m: M.telha }, f = z + giro * d / 2;
   g.galpao(w, h, d, 2, x, 0.16, z, { c, m: M.janelas }, telha);

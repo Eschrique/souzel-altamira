@@ -1,7 +1,7 @@
 // Interface: barra, painéis, avisos e etiquetas dos prédios
 import { DIA, PRODUTOS, IDS, OBRAS, CAMINHAO, NAVIO, PORTOS, NIVEIS, PRECOS, PARCELA, OBJETIVOS, CORES, CARROS, TAXA, capacidade, maxGente, custoAmpliar, reais } from './economia.js';
 import { EMPRESAS, EIDS, ACOES } from './bolsa.js';
-import { LOTES, XS, ZS, MX, MZ, CENTRO, FORNECEDOR, CASA } from './malha.js';
+import { LOTES } from './malha.js';
 
 const $ = id => document.getElementById(id), num = v => Math.round(v).toLocaleString('pt-BR'), soma = o => Object.values(o).reduce((a, b) => a + b, 0);
 const cota = v => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), hex = c => '#' + c.toString(16).padStart(6, '0');
@@ -191,17 +191,6 @@ export class UI {
     if (/SELECT|INPUT/.test(document.activeElement?.tagName) && $('corpo').contains(document.activeElement) && !ja) return;
     const p = this.painel(); $('painel').hidden = !p; document.body.classList.toggle('com-painel', !!p);
     if (p !== this.html) { const a = document.activeElement, k = $('corpo').contains(a) && (a.dataset.a || a.id), r = $('painel').scrollTop; $('corpo').innerHTML = this.html = p; $('painel').scrollTop = r; if (k) $('corpo').querySelector(`[data-a="${k}"],[id="${k}"]`)?.focus({ preventScroll: true }); }
-  }
-  // mapa pequeno, com o norte para cima; o fundo só é refeito quando algum ponto muda de dono
-  minimapa(liga, rua) {
-    const c = $('mini'); if (c.hidden === liga) c.hidden = !liga; if (!liga || innerWidth < 760) return; const E = 0.5, x = c.getContext('2d'), v = rua.predios.versao, j = this.j;
-    if (this.mv !== v) {
-      this.mv = v; const f = this.mf ??= Object.assign(document.createElement('canvas'), { width: (2 * MX + 160) * E, height: (-MZ + 160) * E }), g = f.getContext('2d'); g.setTransform(E, 0, 0, E, (MX + 80) * E, (-MZ + 100) * E); g.fillStyle = '#c3cbb8'; g.fillRect(-MX - 80, MZ - 100, 3e3, 3e3); g.fillStyle = '#9fb3bb'; g.fillRect(-MX - 80, 0, 3e3, 100); g.fillStyle = '#fbfbf9'; g.fillRect(-MX - 12, MZ - 12, 2 * MX + 24, -MZ + 12); g.fillStyle = '#d9d8d2'; for (const a of XS.slice(0, -1)) for (const b of ZS.slice(0, -1)) g.fillRect(a + 9, b - 71, 62, 62);
-      for (const l of LOTES) { const d = j.bolsa.donoDe(l.id), p = j.e.lotes[l.id]; if (!d && !p) continue; g.fillStyle = p ? '#9c331b' : hex(EMPRESAS[d].cor); g.fillRect(l.x - 12, l.z - 11, 24, 22); if (p) { g.strokeStyle = '#1a1c1b'; g.lineWidth = 5; g.strokeRect(l.x - 13, l.z - 12, 26, 24); } }
-      g.fillStyle = '#1a1c1b'; g.font = '600 30px Sofia'; g.textAlign = 'center'; for (const [t, o] of [['Bolsa', CENTRO], ['Atacado', FORNECEDOR], ['Casa', CASA]]) g.fillText(t, o.x, o.z + 10);
-    }
-    const p = rua.p; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#c3cbb8'; x.fillRect(0, 0, 320, 320); x.drawImage(this.mf, 160 - (p.x + MX + 80) * E, 160 - (p.z - MZ + 100) * E);
-    x.translate(160, 160); x.rotate(-p.g); x.fillStyle = '#1a1c1b'; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(13, 0); x.lineTo(-9, 9); x.lineTo(-5, 0); x.lineTo(-9, -9); x.closePath(); x.stroke(); x.fill();
   }
   etiquetas(projeta) {
     const vivos = new Set();

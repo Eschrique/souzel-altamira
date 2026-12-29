@@ -95,9 +95,10 @@ export class Veiculos {
       if (n.fase === 'ida') u = Math.min(1, (n.T - n.t) / 55); else if (n.fase === 'volta') u = Math.min(1, n.t / 55);
       if (u >= 1) continue;
       const e = u * u * (3 - 2 * u) * (0.4 + 0.6 * u), sai = Math.min(1, u * 3.2), dz = 42 * sai * sai * (3 - 2 * sai);
-      barco(bx + e * 1500, 11.5 + dz + e * 1150, n.fase === 'volta' ? Math.PI - 0.65 * Math.min(1, u * 4) : -0.65 * Math.min(1, u * 4), (n.carga || 0) / 480);
+      barco(bx - e * 1500, 11.5 + dz + e * 1150, n.fase === 'volta' ? 0.65 * Math.min(1, u * 4) : Math.PI + 0.65 * Math.min(1, u * 4), // sai para sudoeste, longe das ilhas
+        (n.carga || 0) / 480);
     }
-    barco(((t * 3.2) % 3200) - 1600, 420, 0, 0.8); // cargueiro de passagem
+    barco(((t * 3.2) % 3200) - 1600, 1050, 0, 0.8); // cargueiro de passagem
     this.nv.count = k; this.cg.count = q; this.nv.instanceMatrix.needsUpdate = this.cg.instanceMatrix.needsUpdate = true;
     this.cidade.guindastes.forEach((x, i) => { const n = jogo.e.navios.find(n => n.berco === Math.floor(i / 2)), on = n?.fase === 'carga'; poe(this.cidade.carrinhos, i, x, 27, on ? 4 + Math.sin(t * 0.35 + i) * 11 : -6, 0); }); this.cidade.carrinhos.instanceMatrix.needsUpdate = true;
   }

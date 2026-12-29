@@ -20,12 +20,13 @@
  <button id="objetivo" aria-expanded="true"></button>
  <aside id="painel" hidden aria-label="Detalhes"><div id="corpo"></div></aside>
  <nav id="abas" aria-label="Administração"><button data-aba="negocios">Negócios</button><button data-aba="mercado">Mercado</button><button data-aba="frota">Frota</button><button data-aba="porto">Porto</button><button data-aba="bolsa">Bolsa</button><button data-aba="ranking">Ranking</button><button data-aba="contas">Contas</button></nav>
- <button id="mapa">Ver a cidade</button>
- <canvas id="mini" width="320" height="320" aria-hidden="true"></canvas>
+ <button id="mapa">Mapa</button>
+ <div id="mini" hidden><canvas width="400" height="400" aria-hidden="true"></canvas><span id="bairro"></span></div>
  <button id="acao" hidden><kbd>E</kbd><span></span></button>
  <div id="manche" hidden><i></i></div>
  <div id="avisos" role="status" aria-live="polite"></div>
 </div>
+<div id="atlas" hidden role="dialog" aria-label="Mapa da cidade"><canvas tabindex="-1"></canvas><div id="atlasB"><button data-m="aqui">Onde estou</button><button data-m="aerea">Vista aérea</button><button data-m="fecha">Fechar</button></div><div id="atlasF" hidden></div></div>
 <div id="sono" hidden>Dormindo</div>
 <div id="carga"><div><h1>Império do Cais</h1><p id="cargaT">Preparando o porto</p><div class="barra"><i id="cargaB"></i></div></div></div>
 <script type="module" src="js/jogo.js"></script>

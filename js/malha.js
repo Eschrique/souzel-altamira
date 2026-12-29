@@ -1,7 +1,8 @@
 // Ruas, lotes e veículos em movimento. Sem gráficos: roda também no teste em Node.
-export const XS = Array.from({ length: 20 }, (_, i) => -760 + i * 80); // ruas (norte-sul)
+export const XS = Array.from({ length: 24 }, (_, i) => -760 + i * 80); // ruas (norte-sul); as quadras 14 a 17 são a baía
 export const ZS = Array.from({ length: 12 }, (_, i) => -50 - i * 80); // avenidas (leste-oeste)
-export const MX = 760, MZ = -930; // meia largura e fundo da cidade
+export const MX = 760, MZ = -930; // borda oeste (em -x) e fundo da cidade
+export const CAIS = [-786, 386]; // começo e fim do muro do porto
 export const NX = XS.length, NZ = ZS.length, TUNEL = NX * NZ;
 const K = 1024; // base da chave de um trecho a→b
 const R = 12, FAIXA = 2.6, VAGA = 7;
@@ -10,11 +11,6 @@ const nos = [];
 for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) nos.push({ x: XS[i], z: ZS[j], viz: [], fila: [] });
 nos.push({ x: 40, z: MZ - 140, viz: [], fila: [] });
 const liga = (a, b) => { nos[a].viz.push(b); nos[b].viz.push(a); };
-for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-  if (i < NX - 1) liga(j * NX + i, j * NX + i + 1);
-  if (j < NZ - 1) liga(j * NX + i, j * NX + i + NX);
-}
-liga((NZ - 1) * NX + XS.indexOf(40), TUNEL);
 export { nos as NOS };
 
 export const CENTRO = { x: 0, z: -330 }; // quadra da bolsa e corretora
@@ -24,7 +20,13 @@ export const CASA = { x: 80, z: -184, porta: -198 }; // onde o jogador mora, de 
 const sorte = (c, r, k = 0) => { const s = Math.sin(c * 127.1 + r * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
 const PRACAS = ['6,2', '12,5', '4,5', '9,6', '15,3', '2,2', '16,7'];
 // o que há em cada quadra: com = 4 lotes; misto = 2 lotes e 2 torres; torres; casas; praca; e as especiais
+// Quadras sem rua: a baía e os cantos, que viram mata, orla e manguezal. Nenhum lote do jogo caía nelas
+const FORA = new Set(['0,6', '0,7', '0,8', '0,9', '0,10', '1,9', '1,10', '2,10', '12,10', '13,9', '13,10', '18,9', '18,10', '19,10', '20,10', '21,9', '21,10', '22,0', '22,8', '22,9', '22,10']);
+export const urbana = (c, r) => c >= 0 && r >= 0 && c < NX - 1 && r < NZ - 1 && (c < 14 || c > 17) && !FORA.has(c + ',' + r);
 export function quadra(c, r) {
+  if (!urbana(c, r)) return 'fora';
+  if (c === 22) return 'orla';
+  if (c > 17) c -= 4; // a ilha guarda o sorteio de quando era colada ao centro: os lotes seguem com o mesmo número
   if (c === 9 && r === 3) return 'bolsa';
   if (c === 13 && r === 1) return 'forn';
   if (c === 10 && r === 1) return 'casa';
@@ -36,19 +38,44 @@ export function quadra(c, r) {
 }
 export const LOTES = [];
 for (let r = 0; r < NZ - 1; r++) for (let c = 0; c < NX - 1; c++) {
-  const q = quadra(c, r), lado = sorte(c, r, 1) < 0.5 ? 0 : 1;
+  const q = quadra(c, r), lado = sorte(c > 17 ? c - 4 : c, r, 1) < 0.5 ? 0 : 1;
   if (q !== 'com' && q !== 'misto' && q !== 'casa') continue;
+  const v = c > 17 ? c - 4 : c;
   for (let lz = 0; lz < 2; lz++) for (let lx = 0; lx < 2; lx++) {
     if ((q === 'misto' && lz !== lado) || (q === 'casa' && lz)) continue;
     LOTES.push({
       id: LOTES.length, c, r, lx, lz, w: 30, d: 27,
       x: XS[c] + 40 + (lx ? 15.5 : -15.5), z: ZS[r] - 40 + (lz ? -14 : 14), frente: lz ? Math.PI : 0,
       // perto do centro há mais fregueses; longe dele o ponto é mais calmo e barato
-      mov: +(0.7 + 0.85 * Math.exp(-(((c - 9) / 6) ** 2) - ((r + lz * 0.5 - 3.5) / 3.2) ** 2) + sorte(c, r, 2 + lx + 2 * lz) * 0.12).toFixed(2),
+      mov: +(0.7 + 0.85 * Math.exp(-(((v - 9) / 6) ** 2) - ((r + lz * 0.5 - 3.5) / 3.2) ** 2) + sorte(v, r, 2 + lx + 2 * lz) * 0.12).toFixed(2),
     });
   }
 }
 for (const l of LOTES) { l.preco = Math.round((5 + 14 * l.mov) * 10) * 100; l.aluguel = Math.round(l.preco * 0.0012) * 10; }
+
+// Estradas fora da grade: curvas suaves entre dois cruzamentos, ou até uma ponta sem saída
+const curva = (p, passo) => { // Catmull-Rom, com pontos a cada "passo" metros
+  const f = [p[0], ...p, p.at(-1)], b = [];
+  for (let i = 1; i < f.length - 2; i++) for (let k = 0; k < 40; k++) { const t = k / 40; b.push([0, 1].map(e => { const [a, q, r, s] = [f[i - 1][e], f[i][e], f[i + 1][e], f[i + 2][e]]; return 0.5 * (2 * q + (r - a) * t + (2 * a - 5 * q + 4 * r - s) * t * t + (3 * q - a - 3 * r + s) * t * t * t); })); }
+  b.push(p.at(-1)); let L = 0; const s = [0]; for (let i = 1; i < b.length; i++) s.push(L += Math.hypot(b[i][0] - b[i - 1][0], b[i][1] - b[i - 1][1]));
+  const n = Math.round(L / passo), r = []; let i = 0; for (let k = 0; k <= n; k++) { const q = L * k / n; while (i < s.length - 2 && s[i + 1] < q) i++; const t = (q - s[i]) / (s[i + 1] - s[i]); r.push([b[i][0] + (b[i + 1][0] - b[i][0]) * t, b[i][1] + (b[i + 1][1] - b[i][1]) * t]); } return r;
+};
+export const ESTRADAS = [
+  { nome: 'Ponte do Mercado', p: [[360, -210], [450, -178], [590, -178], [680, -210]] },
+  { nome: 'Ponte das Garças', p: [[360, -530], [680, -530]] },
+  { nome: 'Ponte Norte', p: [[360, -770], [450, -806], [590, -806], [680, -770]] },
+  { nome: 'Estrada do Pantanal', p: [[-760, -50], [-890, -58], [-1030, -150], [-1088, -350], [-1040, -560], [-910, -715], [-790, -766], [-680, -770]] },
+  { nome: 'Estrada das Ilhas', p: [[1000, -50], [1000, 50], [1038, 200], [1008, 360], [900, 490], [745, 570], [620, 588]] },
+].map(e => ({ ...e, p: curva(e.p, 40), fina: curva(e.p, 8) }));
+
+// liga os cruzamentos: rua existe onde encosta em alguma quadra
+for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+  if (urbana(i, j) || urbana(i, j - 1)) liga(j * NX + i, j * NX + i + 1);
+  if (urbana(i, j) || urbana(i - 1, j)) liga(j * NX + i, j * NX + i + NX);
+}
+liga((NZ - 1) * NX + XS.indexOf(40), TUNEL);
+const noEm = ([x, z]) => { const i = nos.findIndex(n => Math.hypot(n.x - x, n.z - z) < 1); return i >= 0 ? i : nos.push({ x, z, viz: [], fila: [] }) - 1; };
+for (const e of ESTRADAS) e.p.reduce((a, q) => { const b = noEm(q); if (a !== null) liga(a, b); return b; }, null);
 
 // ponto de parada: trecho a→b e distância s, sempre com o lote à direita
 const paradaAv = (x, j, norte) => {
@@ -102,7 +129,8 @@ export class Malha {
 
   enche(n) { // carros da cidade, sem destino
     for (let i = 0; i < n; i++) {
-      const a = Math.floor(this.rnd() * TUNEL), viz = nos[a].viz, b = viz[Math.floor(this.rnd() * viz.length)];
+      const a = Math.floor(this.rnd() * nos.length), viz = nos[a].viz, b = viz[Math.floor(this.rnd() * viz.length)];
+      if (b === undefined || a === TUNEL || b === TUNEL) continue;
       const s = 14 + this.rnd() * (compr(a, b) - 28);
       if (this.vs.some(o => o.a === a && o.b === b && Math.abs(o.s - s) < 9)) continue;
       this.cria({ a, b, s }).cidade = true;
@@ -166,9 +194,9 @@ export class Malha {
       if (v.curva) {
         if (v.s >= v.curva.L) { v.s = R + v.s - v.curva.L; v.a = v.b; v.b = v.rota.shift(); v.curva = null; const i = no.fila.indexOf(v); if (i >= 0) no.fila.splice(i, 1); }
       } else if (v.s >= L - R && v.rota.length) {
-        const n = v.rota[0], p0 = naFaixa(v.a, v.b, L - R, v.lat), p2 = naFaixa(v.b, n, R, FAIXA), emX = v.a !== n && nos[v.a].z === nos[v.b].z;
-        const dobra = nos[v.a].x !== nos[n].x && nos[v.a].z !== nos[n].z;
-        const p1 = n === v.a ? [nos[v.b].x, nos[v.b].z - 14] : dobra ? (emX ? [p2[0], p0[1]] : [p0[0], p2[1]]) : [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2];
+        const n = v.rota[0], p0 = naFaixa(v.a, v.b, L - R, v.lat), p2 = naFaixa(v.b, n, R, FAIXA), [ax, az] = dir(v.a, v.b), [bx, bz] = dir(v.b, n), giro = ax * bz - az * bx;
+        const dobra = n !== v.a && Math.abs(giro) > 0.5, k = dobra ? ((p2[0] - p0[0]) * bz - (p2[1] - p0[1]) * bx) / giro : 0;
+        const p1 = n === v.a ? [nos[v.b].x + ax * 14, nos[v.b].z + az * 14] : dobra ? [p0[0] + ax * k, p0[1] + az * k] : [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2];
         let c = 0, q = p0;
         for (let i = 1; i <= 8; i++) { const w = bez(p0, p1, p2, i / 8); c += Math.hypot(w[0] - q[0], w[1] - q[1]); q = w; }
         v.s = 0; v.curva = { p0, p1, p2, L: c, dobra: dobra || n === v.a };
@@ -187,3 +215,12 @@ export class Malha {
   }
 }
 const bez = (a, b, c, t) => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; };
+
+// caminho por ruas de um ponto a outro, para o mapa: Dijkstra a partir do trecho mais perto
+const noTrecho = (x, z) => { let m = null; for (let a = 0; a < nos.length; a++) for (const b of nos[a].viz) { if (b < a) continue; const L = compr(a, b), [dx, dz] = dir(a, b), s = Math.min(L, Math.max(0, (x - nos[a].x) * dx + (z - nos[a].z) * dz)), p = [nos[a].x + dx * s, nos[a].z + dz * s], d = Math.hypot(x - p[0], z - p[1]); if (!m || d < m.d) m = { a, b, s, L, p, d }; } return m; };
+export function gps(x, z, X, Z) {
+  const i = noTrecho(x, z), f = noTrecho(X, Z); if (i.a === f.a && i.b === f.b) return [i.p, f.p];
+  const D = new Map([[i.a, i.s], [i.b, i.L - i.s]]), vem = new Map(), ja = new Set();
+  for (;;) { let n = -1; for (const [k, d] of D) if (!ja.has(k) && (n < 0 || d < D.get(n))) n = k; if (n < 0) break; ja.add(n); for (const v of nos[n].viz) { const d = D.get(n) + compr(n, v); if (!(d >= D.get(v))) { D.set(v, d); vem.set(v, n); } } }
+  let n = (D.get(f.a) ?? 1e9) + f.s < (D.get(f.b) ?? 1e9) + f.L - f.s ? f.a : f.b; const r = [f.p]; for (; n !== undefined; n = vem.get(n)) r.push([nos[n].x, nos[n].z]); return [...r, i.p].reverse();
+}

@@ -1,18 +1,23 @@
 // Mar: reflexo planar (a cena desenhada de novo por baixo da linha d'água), ondas, espuma e brilho do sol
 import * as T from './vendor/three.module.min.js';
 import { U, CEU } from './ceu.js';
-import { MX } from './malha.js';
+import { CAIS } from './malha.js';
+import { NIVEL, terra } from './mapa.js';
 
-export const NIVEL = -1.7;
-export const costa = x => { const a = Math.min(1, Math.max(0, (Math.abs(x) - MX - 25) / 170)), s = a * a * (3 - 2 * a); return s * (34 * Math.sin(x * 0.0105) + 17 * Math.sin(x * 0.027 + 1) - 26); };
-const COSTA = `float costa(float x){float s=smoothstep(${MX + 25}.,${MX + 195}.,abs(x));return s*(34.*sin(x*.0105)+17.*sin(x*.027+1.)-26.);}`;
+export { NIVEL };
+// distância até a margem numa textura: dá a espuma e o raso em volta de qualquer ilha
+const [TX, TZ, TL, TN] = [-1750, -1900, 3800, 512], COSTA = `uniform sampler2D uTerra;float costa(vec2 p){return -texture2D(uTerra,(p-vec2(${TX}.,${TZ}.))/${TL}.).r;}`;
+function mapaTerra() {
+  const f = new Uint16Array(TN * TN); for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) f[j * TN + i] = T.DataUtils.toHalfFloat(terra(TX + (i + 0.5) / TN * TL, TZ + (j + 0.5) / TN * TL));
+  const t = new T.DataTexture(f, TN, TN, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
+}
 
 export class Agua {
   constructor(cena, onda, q) {
     this.q = q; this.rt = q.reflexo ? new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }) : null;
     this.cam = new T.PerspectiveCamera(); this.mt = new T.Matrix4();
-    const g = new T.PlaneGeometry(16000, 9000, 1, 1).rotateX(-Math.PI / 2).translate(0, NIVEL, 4400);
-    this.u = { ...U, uOnda: { value: onda }, uRef: { value: this.rt?.texture ?? null }, uMt: { value: this.mt }, uSombra: { value: null } };
+    const g = new T.PlaneGeometry(18000, 18000, 1, 1).rotateX(-Math.PI / 2).translate(0, NIVEL, 0);
+    this.u = { ...U, uOnda: { value: onda }, uRef: { value: this.rt?.texture ?? null }, uMt: { value: this.mt }, uTerra: { value: mapaTerra() } };
     const fog = T.ShaderChunk.fog_pars_fragment.replace('varying vec3 vMundo;', '').replace(CEU, '');
     this.m = new T.Mesh(g, new T.ShaderMaterial({
       uniforms: this.u, vertexShader: 'varying vec3 vMundo;void main(){vMundo=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
@@ -24,9 +29,9 @@ export class Agua {
        vec3 N=normalize(vec3(n.x,1.,n.y));float nv=max(dot(N,v),.02),F=.02+.98*pow(1.-nv,5.);
        vec3 r=reflect(-v,N);r.y=abs(r.y);vec3 ref=corCeu(normalize(r+vec3(0.,.02,0.)));
        ${q.reflexo ? 'vec4 pr=uMt*vec4(vMundo,1.);vec2 uv=pr.xy/pr.w+n*vec2(.16,.34)*min(1.,60./d+.25);vec4 rr=textureLod(uRef,clamp(uv,.002,.998),1.2+2.2*smoothstep(60.,700.,d));ref=mix(ref,rr.rgb,rr.a);' : ''}
-       float fora=p.y-costa(p.x),cais=1.-smoothstep(${MX + 22}.,${MX + 28}.,abs(p.x)),raso=exp(-max(fora,0.)*.045)*(1.-cais);
+       float fora=costa(p),cais=step(${CAIS[0]}.,p.x)*step(p.x,${CAIS[1]}.)*step(-2.,p.y)*step(p.y,60.),raso=exp(-max(fora,0.)*.03)*(1.-smoothstep(${CAIS[0] - 60}.,${CAIS[0] + 30}.,p.x)*smoothstep(${CAIS[1] + 70}.,${CAIS[1] - 20}.,p.x)*smoothstep(170.,30.,p.y)*step(-45.,p.y));
        float sn=sombraNuvem(vMundo);vec3 amb=textureLod(uLut,vec2(.5,.7),6.).rgb,luz=uLuzSol*max(uSol.y,0.)*sn*.32+amb;
-       vec3 corpo=mix(vec3(.012,.060,.072),vec3(.10,.26,.24),raso)*luz*1.15;corpo+=vec3(.01,.05,.045)*uLuzSol*sn*max(0.,n.x*uSol.x+n.y*uSol.z)*.9;
+       vec3 corpo=mix(vec3(.010,.075,.095),vec3(.10,.33,.31),raso)*luz*1.15;corpo+=vec3(.01,.05,.045)*uLuzSol*sn*max(0.,n.x*uSol.x+n.y*uSol.z)*.9;
        vec3 c=mix(corpo,ref,F);vec3 h=normalize(v+uSol);float nh=max(dot(normalize(vec3(n.x*1.25,1.,n.y*1.25)),h),0.);c+=uLuzSol*sn*(pow(nh,900.)*9.+pow(nh,140.)*.35)*(F*3.+.12);
        float es=texture2D(uRuido,p*.06+n*.4+t*.003).g*.6+texture2D(uRuido,p*.21-t*.006).b*.5;
        float ond=sin(fora*.55-t*.55+rs*9.)*.5+.5;float f=(1.-cais)*smoothstep(13.,0.,fora)*smoothstep(.50,.72,es+ond*.34-fora*.012)+cais*smoothstep(1.6,0.,fora)*smoothstep(.45,.8,es)*.6;
