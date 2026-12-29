@@ -34,6 +34,7 @@ Parâmetros de endereço para conferir a imagem: `?q=alta|media|baixa` escolhe a
 | `js/economia.js` | dinheiro, prédios, estoque, caminhões, navios, níveis e objetivos |
 | `js/negocios.js` | os produtos e os tipos de negócio |
 | `js/rua.js` | personagem, carro, câmera de rua, pedestres e fregueses |
+| `js/materiais.js`, `js/arvores.js` | texturas e objetos escaneados, e as árvores |
 | `js/pessoa.js` | modelos humanos animados, dobrados na placa de vídeo |
 | `js/bolsa.js` | ações, concorrentes, ranking e compra de empresas |
 | `js/malha.js` | ruas, lotes, rotas e trânsito |
@@ -49,5 +50,7 @@ Economia, negócios, bolsa e malha não dependem da parte 3D e rodam no Node.
 
 - [three.js](https://threejs.org), licença MIT (`js/vendor/three-LICENSE.txt`), com `fflate`, licença MIT.
 - Pessoas e movimentos: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), licença MIT (`data/gente.LICENCA.txt`), convertidos para um formato menor.
+- Tijolo, reboco, concreto, asfalto, calçada e objetos de rua: [Poly Haven](https://polyhaven.com), CC0, reduzidos.
+- Árvores: [ez-tree](https://github.com/dgreenheck/ez-tree), licença MIT (`data/arvores.LICENCA.txt`).
 - HDRIs de [Poly Haven](https://polyhaven.com), CC0, na versão reduzida do pacote `@pmndrs/assets`.
 - Fonte Sofia Sans Semi Condensed, licença SIL OFL 1.1.

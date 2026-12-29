@@ -6,7 +6,7 @@ import { EXRLoader } from './vendor/EXRLoader.js';
 export const U = {
   uSol: { value: new T.Vector3(0, 1, 0) }, uLut: { value: null }, uNoite: { value: 0 }, uT: { value: 0 }, uFog: { value: 0.00017 },
   uNuvem3: { value: null }, uCob: { value: 0.5 }, uNa: { value: null }, uNb: { value: null }, uNm: { value: 0 },
-  uRuido: { value: null }, uLuzSol: { value: new T.Color() },
+  uRuido: { value: null }, uMc: { value: null }, uMn: { value: null }, uLuzSol: { value: new T.Color() },
 };
 
 export const CEU = `uniform sampler2D uLut;uniform vec3 uSol;uniform float uNoite;

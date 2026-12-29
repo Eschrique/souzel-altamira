@@ -88,7 +88,7 @@ export class Predios {
     let fez = false;
     for (const id in this.v) {
       const v = this.v[id]; if (!v.loja) continue; const l = LOTES[id], d = Math.hypot(cam.position.x - l.x, cam.position.y, cam.position.z - l.z), k = v.f.tipo + v.f.cheio + v.f.cor;
-      if (v.dk !== k && d < 85 && !fez) { const q = this.dentro[k] ??= (() => { const g = new Geo(), i = mobilia(g, v.f.tipo, v.f.cheio, v.f.cor); return { geo: g.fim(), ...i }; })(); if (v.in) v.o.remove(v.in); else v.sol = v.sol.concat(q.sol); v.in = new T.Mesh(q.geo.clone(), pecas()); v.in.castShadow = v.in.receiveShadow = true; v.o.add(v.in); v.dk = k; v.q = q; fez = true; this.versao++; }
+      if (v.dk !== k && d < 85 && !fez) { const q = this.dentro[k] ??= (() => { const g = new Geo(), i = mobilia(g, v.f.tipo, v.f.cheio, v.f.cor); return { geo: g.fim(), ...i }; })(); if (v.in) v.o.remove(v.in); else v.sol = v.sol.concat(q.sol); v.in = new T.Mesh(q.geo.clone(), pecas()); v.in.castShadow = v.in.receiveShadow = true; for (const n of new Set(q.objetos.map(o => o[0]))) { const o = copias(this.cidade.objetos.geo[n], q.objetos.filter(o => o[0] === n).map(o => o.slice(1)), this.cidade.objetos.mat); o.computeBoundingSphere(); v.in.add(o); } v.o.add(v.in); v.dk = k; v.q = q; fez = true; this.versao++; }
       if (v.in) v.in.visible = d < 95;
     }
   }

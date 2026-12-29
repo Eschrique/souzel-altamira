@@ -6,6 +6,7 @@ import { torre, casa } from './fachada.js';
 import { XS, ZS, MX, MZ, LOTES, BERCOS, FORNECEDOR, CENTRO, CASA, quadra } from './malha.js';
 import { costa, NIVEL } from './agua.js';
 import { bosque } from './arvores.js';
+import { MATERIAL } from './materiais.js';
 
 const NC = XS.length - 1, NL = ZS.length - 1;
 export const dado = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -27,9 +28,10 @@ export function altura(x, z) {
 // chão: grama, mata e areia no relevo; ruas, faixas, calçadas e cais desenhados por conta, sem perder nitidez de perto
 function chao(tex) {
   return gancho(new T.MeshStandardMaterial({ roughness: 0.95 }), 'chao', sh => {
-    for (const k of ['asfalto', 'asfalto_n', 'capim', 'terra', 'reboco', 'mata']) sh.uniforms['t_' + k] = { value: tex[k] };
+    for (const k of ['capim', 'terra', 'mata']) sh.uniforms['t_' + k] = { value: tex[k] };
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D t_asfalto,t_asfalto_n,t_capim,t_terra,t_reboco,t_mata,uRuido;float gR;vec3 gN;
+uniform sampler2D t_capim,t_terra,t_mata,uRuido;float gR;vec3 gN;
+${MATERIAL}
 float ln(float d,float m,float w){return 1.-smoothstep(m-w,m+w,d);}`)
       .replace('#include <color_fragment>', `
  gR=.95;gN=vec3(0.,1.,0.);{vec2 p=vMundo.xz;float w=max(fwidth(p.x),fwidth(p.y))*.7+.002;
@@ -42,8 +44,8 @@ float ln(float d,float m,float w){return 1.-smoothstep(m-w,m+w,d);}`)
  // cidade
  bool cid=abs(p.x)<${MX + 9}.&&p.y>${MZ - 9}.&&p.y<.01;float tun=step(abs(p.x-40.),7.5)*step(p.y,${MZ - 8}.)*step(${MZ - 150}.,p.y);
  if(cid||tun>.5){float fx=mod(p.x+320.,80.)-40.,fz=mod(p.y+90.,80.)-40.,ax=abs(fx),az=abs(fz);if(p.y>-10.)az=99.;if(p.y>-41.)az=99.;if(tun>.5)az=99.;
-  float rua=step(ax,6.)*step(p.y,-41.),av=step(az,9.),pista=max(rua,av);
-  vec3 as=texture2D(t_asfalto,p*.14).rgb*1.25;as=mix(as,texture2D(t_asfalto,p*.031).rgb*1.2,.4);as*=.80+.42*r2.r;as*=1.-.20*smoothstep(.35,.0,abs(abs(rua>.5&&av<.5?ax-2.6:az-2.6)-.8));
+  float rua=step(ax,6.)*step(p.y,-41.),av=step(az,9.),pista=max(rua,av)*step(ing,.5); // a face da guia é sempre calçada
+  float ra,rc;vec3 as=foto(p*.25,8.,1.,ra);vec2 ma=gM;as=vec3(.072,.073,.077)*mix(as,texture(uMc,vec3(p*.057,8.)).rgb*4.,.45);as*=.80+.42*r2.r;as*=1.-.20*smoothstep(.35,.0,abs(abs(rua>.5&&av<.5?ax-2.6:az-2.6)-.8));
   float rem=smoothstep(.66,.68,texture2D(uRuido,floor(p*.12)*.37).g)*.2;as*=1.-rem;
   vec3 tin=vec3(.72,.71,.68)*(.72+.35*r2.g),ama=vec3(.72,.46,.08)*(.72+.35*r2.g);float gas=smoothstep(.25,.62,texture2D(uRuido,p*.33).r+.18);
   if(av>.5&&ax>12.){as=mix(as,ama,(ln(abs(az-.16),.06,w))*gas);as=mix(as,tin,ln(abs(az-4.7),.06,w)*step(.4,fract(p.x*.125))*gas);as=mix(as,tin,ln(abs(az-8.75),.06,w)*gas*.7);}
@@ -51,13 +53,13 @@ float ln(float d,float m,float w){return 1.-smoothstep(m-w,m+w,d);}`)
   float fa=0.;if(av>.5&&ax>7.&&ax<10.)fa=smoothstep(.5-w,.5+w,abs(fract(p.y*.8)-.5)*2.)*step(az,8.);if(rua>.5&&az>10.&&az<13.)fa=smoothstep(.5-w,.5+w,abs(fract(p.x*.8)-.5)*2.)*step(ax,5.4);
   if(av>.5&&abs(ax-11.4)<.22&&fz*sign(fx)<0.)fa=1.;if(rua>.5&&abs(az-14.4)<.22&&fx*sign(fz)>0.)fa=1.;as=mix(as,tin,fa*gas);
   // calçada de placas e miolo da quadra
-  vec2 dq=vec2(ax-6.,az-9.);float bd=min(dq.x,dq.y);vec3 con=texture2D(t_reboco,p*.17).rgb*vec3(.44,.43,.40)*(.76+.4*r2.g);vec2 pl=abs(fract(p/1.5)-.5);con*=1.-.35*ln(.5-max(pl.x,pl.y),.012,w/1.5)*(1.-smoothstep(.06,.4,w));
+  vec2 dq=vec2(ax-6.,az-9.);float bd=min(dq.x,dq.y);vec3 con=foto(p*.5,7.,1.,rc)*vec3(.265,.258,.24)*(.76+.4*r2.g);vec2 mc=gM;
   vec3 mio=mix(gr,texture2D(t_terra,p*.09).rgb*vec3(.75,.80,.80),smoothstep(.52,.70,r2.b)*.6);
   vec3 cal=mix(vec3(.50,.49,.46)*(.7+.4*r2.r),con,smoothstep(.22-w,.22+w,bd));cal=mix(cal,mio,smoothstep(3.2-w,3.2+w,bd));
-  c=mix(cal,as,pista);gR=mix(mix(.86,.97,smoothstep(3.,3.3,bd)),.72+.18*r2.g,pista);
-  if(p.y>-41.){vec2 qq=abs(fract(p/vec2(6.,5.))-.5);c=texture2D(t_reboco,p*.05).rgb*vec3(.33,.325,.31)*(.62+.6*r2.r);c*=1.-.45*ln(.5-max(qq.x,qq.y),.006,w/6.);c*=1.-.35*smoothstep(.6,.76,texture2D(uRuido,p*.013+.4).g);
+  c=mix(cal,as,pista);gR=mix(mix(rc,.97,smoothstep(3.,3.3,bd)),ra-.12+.1*r2.g,pista);
+  if(p.y>-41.){vec2 qq=abs(fract(p/vec2(6.,5.))-.5);c=foto(p*.2,2.,1.,rc)*vec3(.20,.197,.188)*(.62+.6*r2.r);mc=gM;c*=1.-.45*ln(.5-max(qq.x,qq.y),.006,w/6.);c*=1.-.35*smoothstep(.6,.76,texture2D(uRuido,p*.013+.4).g);
    c=mix(c,ama,ln(abs(p.y+1.2),.16,w)*gas);c=mix(c,tin,ln(abs(abs(p.y+9.)-3.4),.08,w)*gas);c=mix(c,vec3(.10,.075,.055),ln(min(abs(p.y+3.1),abs(p.y+12.9)),.09,w));gR=.8;}
-  vec2 an=texture2D(t_asfalto_n,p*.25).xy*2.-1.;gN=normalize(vec3(an.x*.35*pista*(1.-smoothstep(.02,.12,w)),1.,an.y*.35*pista*(1.-smoothstep(.02,.12,w))));
+  vec2 an=mix(mc*(1.-smoothstep(3.,3.3,bd)),ma,pista);gN=normalize(vec3(an.x,1.,an.y));
  }else gN=vec3(0.);
  diffuseColor.rgb=c;}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
@@ -123,9 +125,9 @@ function corretora(g, x, z) {
 }
 
 // pedaços da cidade em setores de três quadras: o que está fora da tela não é desenhado
-const setor = (x, z) => Math.floor((x + MX) / 240) + ',' + Math.floor(-z / 240);
-export function porSetor(geo, lista, m = pecas()) {
-  const g = {}; lista.forEach(l => (g[setor(l[0], l[2])] ??= []).push(l));
+const setor = (x, z, m = 240) => Math.floor((x + MX) / m) + ',' + Math.floor(-z / m);
+export function porSetor(geo, lista, m = pecas(), lado = 240) {
+  const g = {}; lista.forEach(l => (g[setor(l[0], l[2], lado)] ??= []).push(l));
   return Object.values(g).map(l => { const o = copias(geo, l, m); o.computeBoundingSphere(); return o; });
 }
 const banco = () => { const g = new Geo(); for (const k of [-0.7, 0.7]) g.caixa(0.08, 0.42, 0.45, k, 0, 0, { c: 0x2b2f31, m: M.metal }); for (let i = 0; i < 4; i++) g.caixa(1.8, 0.05, 0.1, 0, 0.42, -0.18 + i * 0.12, { c: 0x7a5636, m: M.madeira }); for (let i = 0; i < 3; i++) g.caixa(1.8, 0.1, 0.04, 0, 0.56 + i * 0.14, -0.25, { c: 0x7a5636, m: M.madeira }); return g.fim(); };
@@ -133,7 +135,7 @@ const lixeira = () => new Geo().cil(0.05, 1, 0, 0, 0, { c: 0x3a3f41 }, 0.05, 6).
 const ponto = () => { const g = new Geo(), e = { c: 0x34383a, m: M.metal }; for (const x of [-1.9, 1.9]) for (const z of [-0.6, 0.6]) g.caixa(0.09, 2.5, 0.09, x, 0, z, e); g.caixa(4.4, 0.12, 1.8, 0, 2.5, 0.05, e); g.caixa(3.7, 0.08, 0.45, 0, 0.45, -0.3, { c: 0x7a5636, m: M.madeira }); g.caixa(3.7, 1.7, 0.03, 0, 0.6, -0.62, { c: 0x59646a, m: M.piso }); g.caixa(1.1, 1.7, 0.1, 2.5, 0.5, 0, { c: 0x9c331b }); g.caixa(0.3, 0.05, 1.2, 0, 2.46, 0, { c: 0xfff0d0, m: M.luz }); return g.fim(); };
 const banca = () => { const g = new Geo(); g.caixa(3.6, 2.5, 2, 0, 0, 0, { c: 0x355f4c, m: M.metal, topo: { c: 0x2a4a3c, m: M.metal } }); g.caixa(3.9, 0.12, 2.9, 0, 2.5, 0.3, { c: 0x2a4a3c, m: M.metal }); g.caixa(3.2, 1.7, 0.1, 0, 0.6, 1.02, { c: 0x4a4d4c, m: M.vitrine }); return g.fim(); };
 
-export function monta(cena, tex, q, arvores) {
+export function monta(cena, tex, q, arvores, objetos) {
   const r = dado(42), mC = chao(tex), g = new Geo(), fora = { sol: {}, estacionados: [], lod: [] }, geos = {}, geo = (x, z) => geos[setor(x, z)] ??= new Geo();
   // o que barra a passagem, por quadra: [x0, x1, z0, z1, altura]
   const NOK = (c, l) => c + ',' + l, barra = (x0, x1, z0, z1, h = 30) => { for (let c = Math.floor((x0 + MX) / 80); c <= Math.floor((x1 + MX) / 80); c++) for (let l = Math.floor((-50 - z1) / 80); l <= Math.floor((-50 - z0) / 80); l++) (fora.sol[NOK(c, l)] ??= []).push([x0, x1, z0, z1, h]); };
@@ -148,13 +150,13 @@ export function monta(cena, tex, q, arvores) {
   g.caixa(2 * K, 0.35, 0.6, 0, 0.02, -0.3, { c: 0xb9a13a, m: M.concreto });
   for (let x = -MX - 8; x <= MX + 8; x += 12) { g.caixa(1, 3, 0.7, x, -2.6, 0.35, { c: 0x17181a }); if (x % 24 === 0) g.cil(0.28, 0.75, x, 0.02, -1.4, { c: 0x2c2f31 }, 0.36, 10); }
   // prédios da cidade: tudo que não é ponto comercial do jogo
-  const ocupado = new Set(LOTES.map(l => [l.c, l.r, l.lx, l.lz].join())), arv = [], bancos = [], lixo = [], pontos = [], bancas = [];
+  const ocupado = new Set(LOTES.map(l => [l.c, l.r, l.lx, l.lz].join())), arv = [], bancos = [], lixo = [], pontos = [], bancas = [], hidr = [], sacos = [], caixas = [], mesas = [], vasos = [], barreiras = [];
   for (let c = 0; c < NC; c++) for (let l = 0; l < NL; l++) {
     const t = quadra(c, l), X = XS[c] + 40, Z = ZS[l] - 40, G = geo(X, Z), centro = Math.max(0.3, 1.45 - Math.hypot((c - 9) / 6, (l - 3.5) / 3.5) * 0.75);
     if (t === 'praca') {
       const e = { c: 0xb1aa9a, m: M.piso }; G.caixa(60, 0.05, 3.4, X, 0.14, Z, e); G.caixa(3.4, 0.05, 54, X, 0.14, Z, e); G.cil(8, 0.06, X, 0.14, Z, e, 8, 28); G.cil(4, 0.55, X, 0.15, Z, { c: 0xa9a498, m: M.concreto }, 3.9, 24); G.cil(3.6, 0.04, X, 0.68, Z, { c: 0x1b4048, m: M.piso }, 3.6, 24); G.cil(0.5, 1.6, X, 0.6, Z, { c: 0xa9a498, m: M.concreto }, 0.35, 12); G.cil(0.3, 0.2, X, 2.2, Z, { c: 0xa9a498, m: M.concreto }, 1.3, 16); barra(X - 3.4, X + 3.4, Z - 3.4, Z + 3.4, 2.4);
       for (let k = 0; k < 34; k++) { const x = X + (r() - 0.5) * 60, z = Z + (r() - 0.5) * 54; if (Math.abs(x - X) > 3.4 && Math.abs(z - Z) > 3.4 && Math.hypot(x - X, z - Z) > 10) arv.push([x, z, 0.75 + r() * 0.6]); }
-      for (const [a, b, h] of [[-14, 2.6, Math.PI], [14, 2.6, Math.PI], [-14, -2.6, 0], [14, -2.6, 0], [-24, 2.6, Math.PI], [24, -2.6, 0]]) bancos.push([X + a, 0.15, Z + b, h]); lixo.push([X + 10, 0.15, Z + 2.6], [X - 10, 0.15, Z - 2.6]);
+      for (const [a, b] of [[-19, 7], [19, 7], [-19, -7], [19, -7]]) mesas.push([X + a, 0.15, Z + b, r() * 6]); for (const [a, b] of [[-9.4, 0], [9.4, 0], [0, 9.4], [0, -9.4]]) vasos.push([X + a, 0.18, Z + b, r() * 6, null, 1.5]); for (const [a, b, h] of [[-14, 2.6, Math.PI], [14, 2.6, Math.PI], [-14, -2.6, 0], [14, -2.6, 0], [-24, 2.6, Math.PI], [24, -2.6, 0]]) bancos.push([X + a, 0.15, Z + b, h]); lixo.push([X + 10, 0.15, Z + 2.6], [X - 10, 0.15, Z - 2.6]);
       continue;
     }
     if (t === 'bolsa' || t === 'forn') continue;
@@ -205,13 +207,16 @@ export function monta(cena, tex, q, arvores) {
     for (const s of [-1, 1]) {
       for (const k of [-31.5, 0, 31.5]) if (r() > 0.2) perto.push([X + k, 0.12, Z + s * 29.8, r() * 6, tom(), 0.6 + r() * 0.25]);
       if (r() < 0.3) bancos.push([X + 4, 0.15, Z + s * 29.6, s > 0 ? Math.PI : 0]); if (r() < 0.5) lixo.push([X - 3.4, 0.15, Z + s * 30.2, r() * 6]);
+      if (r() < 0.35) hidr.push([X - 36.5, 0.15, Z + s * 30.4, r() * 6]); if (r() < 0.3) for (let k = 0; k < 2 + r() * 3; k++) sacos.push([X - 4.4 - k * 0.55, 0.15, Z + s * (30.1 + r() * 0.4), r() * 6, null, 0.8 + r() * 0.5]);
+      if (r() < 0.35) caixas.push([X + 20.5, 0.15, Z + s * 30.3, s > 0 ? Math.PI : 0]); if (r() < 0.3) for (const k of [-24, -21.6]) mesas.push([X + k, 0.15, Z + s * 28.6, Math.PI / 2 + r() * 0.3]); if (r() < 0.45) for (const k of [-18.5, 18.5]) vasos.push([X + k, 0.15, Z + s * 27.9, r() * 6, null, 1.25]);
       if (r() < 0.14) pontos.push([X + 27, 0.15, Z + s * 29.4, s > 0 ? 0 : Math.PI]); else if (r() < 0.07) bancas.push([X - 27, 0.15, Z + s * 29.7, s > 0 ? Math.PI : 0]);
       for (const k of [-16, -9, 9, 16]) if (r() < 0.2 && c > 0) fora.estacionados.push([XS[c] + s * 4.95, 0.02, Z + k + r(), s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.floor(r() * 4)]);
     }
   }
+  for (let x = -700; x <= 700; x += 100) for (let k = 0; k < 4; k++) barreiras.push([x + k * 1.7, 0.02, -20.5, 0]);
   for (const [x, , z] of bancas) barra(x - 1.9, x + 1.9, z - 1.1, z + 1.1, 2.6);
   for (const [x, , z] of fora.estacionados) barra(x - 0.95, x + 0.95, z - 2.3, z + 2.3, 1.4);
-  cena.add(...porSetor(banco(), bancos), ...porSetor(lixeira(), lixo), ...porSetor(ponto(), pontos), ...porSetor(banca(), bancas));
+  fora.objetos = objetos; fora.miudos = Object.entries({ banco: bancos, lixeira: lixo, hidrante: hidr, saco: sacos, caixa: caixas, mesa: mesas, vaso: vasos, barreira: barreiras }).flatMap(([k, l]) => porSetor(objetos.geo[k], l, objetos.mat, 80)); cena.add(...fora.miudos, ...porSetor(ponto(), pontos), ...porSetor(banca(), bancas));
   for (let i = 0; i < q.arvores * 6 && longe.length < q.arvores; i++) {
     const a = r() * 6.283, d = 20 + 1500 * r() ** 1.9, x = Math.sign(Math.cos(a)) * (Math.abs(Math.cos(a)) > 0.35 ? MX + 25 : 0) + Math.cos(a) * d, z = MZ / 2 + (Math.sin(a) < 0 ? MZ / 2 - 20 : 0) + Math.sin(a) * d, h = altura(x, z);
     if (h < 1.5 || (Math.abs(x) < MX + 22 && z > MZ - 16) || (Math.abs(x - 40) < 24 && z > MZ - 160) || fbm(x * 0.011, z * 0.011) < 0.42 - Math.min(0.25, h * 0.004)) continue;
@@ -224,8 +229,8 @@ export function monta(cena, tex, q, arvores) {
   // de perto, árvore inteira; de longe, três fotos dela cruzadas
   const { cheia, foto } = bosque(arvores, tex), tres = l => [0, 1, 2].map(k => l.filter((_, i) => i % 3 === k)); fora.lod = [];
   tres(longe).forEach((l, k) => { const o = copias(foto[k].geo, l, foto[k].mat); o.castShadow = false; o.frustumCulled = false; cena.add(o); });
-  tres(perto).forEach((l, k) => { const [A, B] = cheia[k].map(([g, m]) => porSetor(g, l, m)), D = porSetor(foto[k].geo, l, foto[k].mat); D.forEach(o => o.castShadow = false); cena.add(...A, ...B, ...D); A.forEach((a, i) => fora.lod.push([a, B[i], D[i], a.boundingSphere])); });
-  fora.atualiza = cam => { for (const [a, b, d, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + 40; a.visible = b.visible = p; d.visible = !p; } };
+  tres(perto).forEach((l, k) => { const [A, B] = cheia[k].map(([g, m]) => porSetor(g, l, m, 120)), D = porSetor(foto[k].geo, l, foto[k].mat, 120); D.forEach(o => o.castShadow = false); cena.add(...A, ...B, ...D); A.forEach((a, i) => fora.lod.push([a, B[i], D[i], a.boundingSphere])); });
+  fora.atualiza = cam => { for (const o of fora.miudos) o.visible = cam.position.distanceTo(o.boundingSphere.center) < o.boundingSphere.radius + 35; for (const [a, b, d, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + q.bosque; a.visible = b.visible = p; d.visible = !p; } };
   return fora;
 }
 

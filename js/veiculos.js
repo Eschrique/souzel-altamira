@@ -36,7 +36,7 @@ const lataria = () => pint ??= gancho(new T.MeshPhysicalMaterial({ vertexColors:
  if(abs(aM-.5)<.1)vColor*=instanceColor;
 #endif`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=abs(vM-1.)<.2?.04:abs(vM-.5)<.1?.34:.6;')
-    .replace('#include <emissivemap_fragment>', 'if(vM>1.6)totalEmissiveRadiance+=(vM>2.5?vec3(.9,.03,.01):vec3(1.,.9,.7)*4.)*(uNoite+.02);');
+    .replace('#include <emissivemap_fragment>', 'if(vM>1.6)totalEmissiveRadiance+=(vM>2.5?vec3(.9,.03,.01):vec3(1.,.9,.7)*4.)*(uNoite+.02);\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uNoite*.09;');
 });
 function caminhao() {
   const g = new Geo(), p = (w, h, d, x, y, z, c, m = 0, r = 0.04) => g.junta(alma(w, h, d, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), x, y, z, { c, m }), B = 0x9c331b, pt = 0x17181a, al = 0x9a9da1, cl = 0xe4e2db;
