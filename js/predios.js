@@ -38,7 +38,7 @@ function monta(tipo, nivel, cor, id, aberto = true) {
   if (tipo === 'apartamentos') { const g = new Geo(), n = 5 + nivel * 3, r = dado(id * 31 + 7), c = 0xcfc7b6; g.caixa(30.4, 0.12, 27, 0, 0, 0, conc); g.caixa(24, 4.4, 18, 0, 0.12, 0, { c: 0x4a4d4c, m: M.vitrine, topo: conc }); g.caixa(25, 0.7, 19, 0, 3.9, 0, { c: cor, m: M.liso, topo: conc }); const a = andares(g, n, 24, 17.4, 0, 4.6, 0, r, 0, c); g.caixa(24.8, 0.4, 18.2, 0, 4.5 + a, 0, { c, m: M.reboco, topo: conc }); cobertura(g, 24, 17.4, 0, 4.9 + a, 0, r, c); return { g, placa: [0, 3.95, 9.56, 9, 0.62], sol: [[-12.2, 12.2, -9.2, 9.2, 30]] }; }
   const g = new Geo(), v = new Geo(), A = ALTOS[tipo], est = A ? A[2] : (id * 7) % 4 === 3 ? 0 : (id * 7) % 4, n = A ? A[0] + A[1] * (nivel - 1) : id % 3 + nivel - 1;
   casco(g, v, { est, n, semente: id + 3, aberto, cor, listra: ['mercado', 'cafeteria', 'restaurante'].includes(tipo) && aberto });
-  if (tipo === 'cinema') { g.caixa(22, 1, 3, 0, 5.3, FRENTE + 1.4, { c: 0xe9e2d0, m: M.luz }); g.caixa(22.3, 0.35, 3.3, 0, 6.3, FRENTE + 1.4, { c: cor }); g.caixa(22.3, 0.3, 3.3, 0, 5, FRENTE + 1.4, { c: cor }); }
+  if (tipo === 'cinema') { g.caixa(22, 1, 3, 0, 5.3, FRENTE + 1.4, { c: 0xe9e2d0 }); for (const y of [5.32, 6.2]) g.caixa(22.1, 0.08, 3.1, 0, y, FRENTE + 1.4, { c: 0xffdf9e, m: M.luz }); g.caixa(22.3, 0.35, 3.3, 0, 6.3, FRENTE + 1.4, { c: cor }); g.caixa(22.3, 0.3, 3.3, 0, 5, FRENTE + 1.4, { c: cor }); }
   const sol = aberto ? [[-15, 15, -8.2, -1.4, 10], [-15, -14.4, -1.4, 11.8, 10], [14.4, 15, -1.4, 11.8, 10], [-14.9, -2.5, 11.3, 11.7, 1], [2.5, 14.9, 11.3, 11.7, 1]] : [[-15, 15, -8.2, 11.7, 10]];
   return { g, v, placa: [0, 3.68, FRENTE + 0.29, 13, 1.1], sol, loja: aberto };
 }
