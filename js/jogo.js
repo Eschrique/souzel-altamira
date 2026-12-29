@@ -10,13 +10,14 @@ import { Predios } from './predios.js';
 import { Veiculos } from './veiculos.js';
 import { Rua } from './rua.js';
 import { carregaGente } from './pessoa.js';
+import { carregaArvores } from './arvores.js';
 import { UI } from './ui.js';
 
 const $ = id => document.getElementById(id), CHAVE = 'imperio-v2', par = new URLSearchParams(location.search);
 const guarda = { le: k => { try { return localStorage.getItem(k); } catch { return null; } }, poe: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sem armazenamento: joga sem salvar */ } } };
 const QUAL = {
-  alta: { nuvem: 768, faixas: 40, sombra: 4096, nS: 16, reflexo: 0.6, msaa: 4, ao: 14, vol: 22, movimento: 1, bloom: 1, folhas: 64, arvores: 5000, gente: 110, escala: 1.5 },
-  media: { nuvem: 512, faixas: 40, sombra: 2048, nS: 10, reflexo: 0.4, msaa: 2, ao: 8, vol: 12, movimento: 1, bloom: 1, folhas: 44, arvores: 2600, gente: 70, escala: 1.25 },
+  alta: { nuvem: 768, faixas: 40, sombra: 4096, nS: 16, reflexo: 0.6, msaa: 4, ao: 14, vol: 22, movimento: 1, bloom: 1, folhas: 64, arvores: 5000, gente: 110, escala: 1.5, fino: 1 },
+  media: { nuvem: 512, faixas: 40, sombra: 2048, nS: 10, reflexo: 0.4, msaa: 2, ao: 8, vol: 12, movimento: 1, bloom: 1, folhas: 44, arvores: 2600, gente: 70, escala: 1.25, fino: 1 },
   baixa: { nuvem: 256, faixas: 24, sombra: 1024, nS: 6, reflexo: 0, msaa: 0, ao: 5, vol: 0, movimento: 0, bloom: 0, folhas: 26, arvores: 1000, gente: 30, escala: 1 },
 };
 const nomeQ = [par.get('q'), guarda.le('imperio-q')].find(k => QUAL[k]) || (matchMedia('(pointer:coarse)').matches ? 'media' : 'alta'), q = QUAL[nomeQ];
@@ -27,20 +28,20 @@ function progresso(v, t) { $('cargaB').style.transform = `scaleX(${v})`; if (t) 
 async function inicia() {
   const R = new T.WebGLRenderer({ canvas: $('tela'), antialias: false, powerPreference: 'high-performance' });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.NoToneMapping; R.setClearColor(0, 0); R.info.autoReset = false;
-  let feito = 0; const nomes = ['asfalto', 'asfalto_n', 'capim', 'terra', 'reboco', 'folhas', 'onda_n', 'ruido', 'mata'], total = nomes.length + 6, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
+  let feito = 0; const nomes = ['asfalto', 'asfalto_n', 'capim', 'terra', 'reboco', 'folhas', 'onda_n', 'ruido', 'mata', 'ramo', 'casca', 'casca_n', 'arvore_longe'], total = nomes.length + 7, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
   const cena = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 3, 9000), ceu = new Ceu(R, cena, q);
   const L = new T.TextureLoader();
-  const [modelos, pessoas] = await Promise.all([
+  const [modelos, pessoas, arvores] = await Promise.all([
     Promise.all(['sedan', 'suv', 'pickup', 'van'].map(async n => { const r = await fetch(`data/carro_${n}_lod.json`); if (!r.ok) throw new Error(`carro ${n}: ${r.status}`); return anda(await r.json()); })),
-    carregaGente(R, nomeQ !== 'alta').then(anda), ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
-    ...nomes.map(async n => { const t = anda(await L.loadAsync(`tex/${n}.webp`)); t.wrapS = t.wrapT = n === 'folhas' ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/_n$|ruido/.test(n)) t.colorSpace = T.SRGBColorSpace; tex[n] = t; }),
+    carregaGente(R, nomeQ !== 'alta').then(anda), carregaArvores().then(anda), ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
+    ...nomes.map(async n => { const t = anda(await L.loadAsync(`tex/${n}.webp`)); t.wrapS = t.wrapT = /folhas|ramo|arvore/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/_n$|ruido/.test(n)) t.colorSpace = T.SRGBColorSpace; tex[n] = t; }),
   ]);
   U.uRuido.value = tex.ruido;
   await progresso(0.75, 'Levantando a cidade');
   const salvo = le(guarda.le(CHAVE)), antigo = salvo || guarda.le('imperio-herdado') ? 0 : herda(guarda.le('imperio-v1')), jogo = new Jogo(salvo);
   if (antigo) { jogo.e.caixa += antigo; guarda.poe('imperio-herdado', '1'); jogo.avisa(`A cidade é outra. Seu jogo anterior virou ${reais(antigo)} em caixa`, 'bom'); }
   await progresso(0.8, 'Chamando os moradores');
-  const cidade = monta(cena, tex, q), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q);
+  const cidade = monta(cena, tex, q, arvores), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q);
   agua.esconde.push(...rua.povo.malhas, veic.farol, ...veic.tipos, ...veic.longe, cidade.pocas, predios.marca);
   predios.atualiza(jogo);
 

@@ -5,6 +5,7 @@ import { Geo, M, copias, pecas } from './geo.js';
 import { torre, casa } from './fachada.js';
 import { XS, ZS, MX, MZ, LOTES, BERCOS, FORNECEDOR, CENTRO, CASA, quadra } from './malha.js';
 import { costa, NIVEL } from './agua.js';
+import { bosque } from './arvores.js';
 
 const NC = XS.length - 1, NL = ZS.length - 1;
 export const dado = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -75,17 +76,7 @@ function terreno(m) {
   const o = new T.Mesh(g, m); o.receiveShadow = true; o.frustumCulled = false; return o;
 }
 
-// árvore de cartões de folha com normais de copa; palmeira com folhas arqueadas
-function copa(n, r, celulas, sem) {
-  const g = { p: [], n: [], u: [], i: [] }, rd = dado(sem);
-  for (let k = 0; k < n; k++) {
-    const a = rd() * 6.283, y = rd() * 1.7 - 0.7, s = Math.sqrt(Math.max(0, 1 - y * y * 0.8)), R = r * (0.55 + 0.4 * rd()), c = new T.Vector3(Math.cos(a) * s * R, y * R * 0.8, Math.sin(a) * s * R);
-    const e = new T.Euler(rd() * 6, rd() * 6, rd() * 6), t = r * (0.3 + rd() * 0.2), [cx, cy] = celulas[Math.floor(rd() * celulas.length)], b = g.p.length / 3;
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const v = new T.Vector3(i * t, j * t, 0).applyEuler(e).add(c), w = v.clone(); w.y += r * 0.5; w.normalize(); g.p.push(v.x, v.y, v.z); g.n.push(w.x, w.y, w.z); g.u.push((cx + (i + 1) / 2) / 4, 1 - (cy + (1 - j) / 2) / 2); }
-    g.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
-  }
-  return g;
-}
+// palmeira com folhas arqueadas
 const paraGeo = g => { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(g.p, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); b.setAttribute('uv', new T.Float32BufferAttribute(g.u, 2)); b.setIndex(g.i); return b; };
 function frondes() {
   const g = { p: [], n: [], u: [], i: [] };
@@ -142,7 +133,7 @@ const lixeira = () => new Geo().cil(0.05, 1, 0, 0, 0, { c: 0x3a3f41 }, 0.05, 6).
 const ponto = () => { const g = new Geo(), e = { c: 0x34383a, m: M.metal }; for (const x of [-1.9, 1.9]) for (const z of [-0.6, 0.6]) g.caixa(0.09, 2.5, 0.09, x, 0, z, e); g.caixa(4.4, 0.12, 1.8, 0, 2.5, 0.05, e); g.caixa(3.7, 0.08, 0.45, 0, 0.45, -0.3, { c: 0x7a5636, m: M.madeira }); g.caixa(3.7, 1.7, 0.03, 0, 0.6, -0.62, { c: 0x59646a, m: M.piso }); g.caixa(1.1, 1.7, 0.1, 2.5, 0.5, 0, { c: 0x9c331b }); g.caixa(0.3, 0.05, 1.2, 0, 2.46, 0, { c: 0xfff0d0, m: M.luz }); return g.fim(); };
 const banca = () => { const g = new Geo(); g.caixa(3.6, 2.5, 2, 0, 0, 0, { c: 0x355f4c, m: M.metal, topo: { c: 0x2a4a3c, m: M.metal } }); g.caixa(3.9, 0.12, 2.9, 0, 2.5, 0.3, { c: 0x2a4a3c, m: M.metal }); g.caixa(3.2, 1.7, 0.1, 0, 0.6, 1.02, { c: 0x4a4d4c, m: M.vitrine }); return g.fim(); };
 
-export function monta(cena, tex, q) {
+export function monta(cena, tex, q, arvores) {
   const r = dado(42), mC = chao(tex), g = new Geo(), fora = { sol: {}, estacionados: [], lod: [] }, geos = {}, geo = (x, z) => geos[setor(x, z)] ??= new Geo();
   // o que barra a passagem, por quadra: [x0, x1, z0, z1, altura]
   const NOK = (c, l) => c + ',' + l, barra = (x0, x1, z0, z1, h = 30) => { for (let c = Math.floor((x0 + MX) / 80); c <= Math.floor((x1 + MX) / 80); c++) for (let l = Math.floor((-50 - z1) / 80); l <= Math.floor((-50 - z0) / 80); l++) (fora.sol[NOK(c, l)] ??= []).push([x0, x1, z0, z1, h]); };
@@ -205,8 +196,8 @@ export function monta(cena, tex, q) {
   cena.add(...porSetor(po.fim(), pos)); cena.add(fora.pocas = luzes(pocas.map(([x, z]) => [x, 0.17, z, 0, 19, 19]), [1, 0.6, 0.28], 0.17));
 
   // vegetação: mata nos morros, árvores nas calçadas e nos lotes vagos, palmeiras na orla
-  const mF = folha(tex, 'folha'), tr = new Geo().cil(0.3, 4.4, 0, 0, 0, { c: 0x4b3a2b, m: M.madeira }, 0.16, 7).fim(), cop = paraGeo(copa(q.folhas, 2.9, [[0, 0], [1, 0], [2, 0], [3, 1]], 5)).translate(0, 5.6, 0), lng = paraGeo(copa(16, 3.4, [[0, 0], [1, 0]], 9)).translate(0, 4.6, 0);
-  const perto = [], longe = [], palm = [], tom = () => new T.Color().setHSL(0.21 + r() * 0.09, 0.16 + r() * 0.2, 0.36 + r() * 0.22).getHex();
+  const mF = folha(tex, 'folha');
+  const perto = [], longe = [], palm = [], tom = () => new T.Color().setHSL(0.2 + r() * 0.12, 0.2 + r() * 0.2, 0.52 + r() * 0.18).getHex();
   for (const [x, z, s] of arv) perto.push([x, 0.1, z, r() * 6, tom(), s]);
   // calçada: árvores longe das portas, bancos, lixeiras, pontos de ônibus, bancas e carros estacionados
   for (let c = 0; c < NC; c++) for (let l = 0; l < NL; l++) {
@@ -229,11 +220,12 @@ export function monta(cena, tex, q) {
   for (let i = 0; i < 130; i++) { const s = i % 2 ? 1 : -1, x = s * (MX + 36 + r() * 420), z = costa(x) - 16 - r() * 26; palm.push([x, altura(x, z) - 0.2, z, r() * 6, null, 0.85 + r() * 0.5]); }
   for (let x = -770; x <= 770; x += 16) if (Math.abs(((x + 320) % 80) - 40) > 9 && !BERCOS.some(b => Math.abs(b - x) < 20)) palm.push([x, 0.05, -39.4, r() * 6, null, 0.8 + r() * 0.25]);
   const tp = new Geo(); { let a = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const b = [0.5 * (i / 5) ** 2, i * 1.55, 0]; tp.barra(a, b, 0.34 - i * 0.025, { c: 0x6b5a47, m: M.madeira }); a = b; } }
-  const ml = copias(lng, longe, mF), fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); ml.castShadow = false; ml.frustumCulled = fr.frustumCulled = false; cena.add(ml, fr, ...porSetor(tp.fim(), palm));
-  // de longe a copa da rua vira a versão de poucas folhas
-  const sm = paraGeo(copa(14, 3.3, [[0, 0], [1, 0], [2, 0]], 9)).translate(0, 5.6, 0), A = porSetor(cop, perto, mF), D = porSetor(sm, perto, mF); D.forEach(o => o.castShadow = false); cena.add(...A, ...D, ...porSetor(tr, perto.map(p => [...p.slice(0, 4), null, p[5]])));
-  fora.lod = A.map((a, i) => [a, D[i], a.boundingSphere]);
-  fora.atualiza = cam => { for (const [a, b, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + 90; a.visible = p; b.visible = !p; } };
+  const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); fr.frustumCulled = false; cena.add(fr, ...porSetor(tp.fim(), palm));
+  // de perto, árvore inteira; de longe, três fotos dela cruzadas
+  const { cheia, foto } = bosque(arvores, tex), tres = l => [0, 1, 2].map(k => l.filter((_, i) => i % 3 === k)); fora.lod = [];
+  tres(longe).forEach((l, k) => { const o = copias(foto[k].geo, l, foto[k].mat); o.castShadow = false; o.frustumCulled = false; cena.add(o); });
+  tres(perto).forEach((l, k) => { const [A, B] = cheia[k].map(([g, m]) => porSetor(g, l, m)), D = porSetor(foto[k].geo, l, foto[k].mat); D.forEach(o => o.castShadow = false); cena.add(...A, ...B, ...D); A.forEach((a, i) => fora.lod.push([a, B[i], D[i], a.boundingSphere])); });
+  fora.atualiza = cam => { for (const [a, b, d, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + 40; a.visible = b.visible = p; d.visible = !p; } };
   return fora;
 }
 

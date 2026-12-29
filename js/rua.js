@@ -2,7 +2,7 @@
 import * as T from './vendor/three.module.min.js';
 import { XS, ZS, MX, MZ, NX, NZ, LOTES, CENTRO, FORNECEDOR, CASA } from './malha.js';
 import { CARROS, OBRAS } from './economia.js';
-import { Gente, cadencia } from './pessoa.js';
+import { Gente, cadencia, UNIFORME } from './pessoa.js';
 import { PISO } from './predios.js';
 
 const NC = NX - 1, NL = NZ - 1, RAIO = 0.36, TAU = Math.PI * 2, prende = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -31,7 +31,7 @@ export class Rua {
     e.eu ??= { x: CASA.x, z: CASA.porta - 1.6, g: Math.PI * 0.9 }; e.carro ??= { m: 0 }; if (e.carro.x === undefined) Object.assign(e.carro, { x: 90, z: -203, g: 0 });
     this.p = e.eu; this.dirige = false; this.vel = 0; this.vx = this.vz = 0; this.fase = 0; this.amp = 0; this.roda = 0;
     this.cam = { g: -1.25, i: 0.16, d: 4.6 }; this.mexeu = 9; this.dc = 4.6; this.y = 0.15; this.t = 0;
-    this.povo = new Gente(cena, pessoas, 48); e.eu.m ??= 1; this.gx = {};
+    this.povo = new Gente(cena, pessoas, 48); this.fino = q.fino; e.eu.m ??= 1; this.gx = {};
     this.andam = Array.from({ length: q.gente }, (_, i) => ({ k: i + 5, v: 1.05 + (i * 0.37 % 1) * 0.5, sen: i % 2 ? 1 : -1, s: 0, c: -99, l: 0, f: i, loja: null })); this.r = Math.random;
   }
   solidos(x, z) { // tudo que barra perto do ponto
@@ -109,6 +109,7 @@ export class Rua {
   // gente à vista: jogador, pedestres, fregueses e equipes
   gente(dt, foco, cam, naRua) {
     const { predios, jogo } = this, h = jogo.hora, G = this.povo; G.comeca(dt, cam.position);
+    if (this.fino) G.capricha(this.p.m);
     if (naRua && !this.dirige && this.dc > 0.9) G.poe(this.p.x, this.y, this.p.z, this.p.g, 2, this.fase, this.amp, 'para', this.p.m);
     const [fc, fl] = quadraDe(foco.x, foco.z), rua = h < 6 ? 0.2 : h > 22 ? 0.4 : 1, cheias = {};
     for (const a of this.andam) if (a.loja !== null) cheias[a.loja] = (cheias[a.loja] || 0) + 1;
@@ -126,7 +127,7 @@ export class Rua {
     }
     for (const id in predios.v) { // equipe no posto e quem usa os aparelhos
       const v = predios.v[id]; if (!v.in?.visible) continue; const l = LOTES[id], s = l.lz ? -1 : 1, g = l.frente, at = this.abre(v.f.tipo, h);
-      if (at) v.q.postos.slice(0, v.f.gente).forEach(([x, z, r, m, se], i) => G.poe(l.x + x * s, PISO, l.z + z * s, r + g, +id * 7 + i, 0, 0, se ? 'senta' : m && i % 3 < 2 ? 'atende' : 'conversa', [0, 5, 7, 11, 8][(+id + i) % 5]));
+      if (at) v.q.postos.slice(0, v.f.gente).forEach(([x, z, r, m, se], i) => G.poe(l.x + x * s, PISO, l.z + z * s, r + g, +id * 7 + i, 0, 0, se ? 'senta' : m && i % 3 < 2 ? 'atende' : 'conversa', (UNIFORME[v.f.tipo] || [0, 5, 7, 11, 8])[(+id + i) % (UNIFORME[v.f.tipo]?.length || 5)]));
       if (at && v.f.gente) v.q.pontos.forEach((q, i) => { if (q.length > 2 && i % 2) G.poe(l.x + q[0] * s, PISO + 0.2, l.z + q[1] * s, q[2] + g, +id + i * 3, this.povo.t * 1.35 + i * 0.3, 3.4); });
     }
     G.termina();

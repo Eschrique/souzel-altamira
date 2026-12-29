@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
 const raiz = new URL('.', import.meta.url);
 export function geraSW() {
   const pastas = ['data', 'hdri', 'js', 'tex'].flatMap(p => readdirSync(new URL(p, raiz), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => `${f.parentPath.slice(f.parentPath.lastIndexOf(`/${p}`) + 1)}/${f.name}`));
-  const lista = ['estilo.css', 'icone-192.png', 'icone-512.png', 'index.html', 'manifest.webmanifest', ...pastas].sort(), h = createHash('sha1');
+  // as texturas finas do personagem baixam só quando usadas
+  const lista = ['estilo.css', 'icone-192.png', 'icone-512.png', 'index.html', 'manifest.webmanifest', ...pastas.filter(f => !/_n?g\.webp$/.test(f))].sort(), h = createHash('sha1');
   for (const f of lista) h.update(f).update(readFileSync(new URL(f, raiz)));
   return `// gerado por gera-sw.mjs: guarda o jogo no aparelho na primeira visita; versão nova troca tudo
 const V = 'imperio-${h.digest('hex').slice(0, 10)}', L = ${JSON.stringify(['./', ...lista])};

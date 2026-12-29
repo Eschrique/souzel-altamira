@@ -3,7 +3,8 @@
 import * as T from './vendor/three.module.min.js';
 import { gancho } from './ceu.js';
 
-const CLIPES = ['para', 'anda', 'corre', 'atende', 'senta', 'conversa'], L = 1.3;
+export const UNIFORME = { restaurante: [15, 15, 7], cafeteria: [15, 0, 8], farmacia: [16, 17], clinica: [17, 16], petshop: [16, 14, 13], armazem: [18, 1], fabrica: [18, 4], autopecas: [18, 2], ferragens: [18, 0], academia: [12, 14], advocacia: [5, 11], hotel: [5, 11, 0], agencia: [3, 13, 5] };
+const CIVIS = 15, CLIPES = ['para', 'anda', 'corre', 'atende', 'senta', 'conversa'], L = 1.3;
 export const cadencia = v => v / (L * Math.max(1, v / 1.15) ** 0.6); // ciclos de passada por segundo
 export const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -49,14 +50,19 @@ export class Gente {
       const som = gancho(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), 'genteS', sh => { liga(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${OSSO}`).replace('#include <begin_vertex>', 'vec3 transformed=(corpo()*vec4(position*3.2767,1.)).xyz;'); });
       const base = { position: A(Int16Array, m.pos, 3, true), normal: A(Int8Array, m.nor, 3, true), uv: A(Uint16Array, m.uv, 2, true), aSI: A(Uint8Array, m.si, 4), aSW: A(Uint8Array, m.sw, 4, true) };
       const lod = [m.idx, m.longe].map(ix => { const g = new T.BufferGeometry(); for (const k in base) g.setAttribute(k, base[k]); g.setIndex(A(Uint16Array, ix, 1)); const f = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); f.setUsage(T.DynamicDrawUsage); g.setAttribute('iF', f); const o = new T.InstancedMesh(g, mat, max); o.customDepthMaterial = som; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.count = 0; o.setColorAt(0, this.k.set(0xffffff)); cena.add(o); return { o, f, n: 0 }; });
-      return { lod, clipe, max };
+      return { lod, clipe, max, mat };
     });
     this.malhas = this.mods.flatMap(m => m.lod.map(l => l.o));
+  }
+  // o modelo do jogador ganha a textura em resolução cheia, baixada só quando é escolhido
+  async capricha(i) {
+    if (this.fina === i) return; this.fina = i; const mat = this.mods[i].mat, L = new T.TextureLoader();
+    try { const [c, n] = await Promise.all([L.loadAsync(`tex/gente${i}_g.webp`), L.loadAsync(`tex/gente${i}_ng.webp`)]); for (const t of [c, n]) { t.flipY = false; t.anisotropy = 8; } c.colorSpace = T.SRGBColorSpace; mat.map.dispose(); mat.normalMap.dispose(); mat.map = c; mat.normalMap = n; } catch { /* fica com a textura comum */ }
   }
   comeca(dt, cam) { this.t += dt; this.cam.copy(cam); for (const m of this.mods) for (const l of m.lod) l.n = 0; }
   // semente escolhe o modelo, a altura e o ponto da animação; v em m/s mistura parado, andando e correndo; fase em ciclos
   poe(x, y, z, giro, semente, fase = 0, v = 0, clipe = 'para', modelo = null) {
-    const h = k => { const s = Math.sin(semente * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); }, M = this.mods[modelo ?? Math.floor(h(1) * this.mods.length)], l = M.lod[(x - this.cam.x) ** 2 + (y - this.cam.y) ** 2 + (z - this.cam.z) ** 2 < this.perto2 ? 0 : 1]; if (l.n >= M.max) return;
+    const h = k => { const s = Math.sin(semente * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); }, M = this.mods[modelo ?? Math.floor(h(1) * CIVIS)], l = M.lod[(x - this.cam.x) ** 2 + (y - this.cam.y) ** 2 + (z - this.cam.z) ** 2 < this.perto2 ? 0 : 1]; if (l.n >= M.max) return;
     const lin = c => { const q = M.clipe[c], p = c === 'anda' || c === 'corre' ? fase * q.n : (this.t * (0.9 + 0.2 * h(4)) + h(3) * 20) * q.fps; return q.l + 0.5 + (p % q.n + q.n) % q.n; }, i = l.n++, a = suave(0.05, 0.9, v), r = suave(2.3, 3.6, v);
     l.f.setXYZW(i, lin(r > 0 ? 'anda' : clipe), lin(r > 0 ? 'corre' : 'anda'), r > 0 ? r : a, 0);
     this.o.position.set(x, y, z); this.o.rotation.y = giro + Math.PI / 2; this.o.scale.setScalar(modelo === null ? 0.95 + h(9) * 0.08 : 1); this.o.updateMatrix(); l.o.setMatrixAt(i, this.o.matrix); l.o.setColorAt(i, this.k.setScalar(modelo === null ? 0.78 + h(5) * 0.3 : 1));
