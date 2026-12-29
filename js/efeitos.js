@@ -15,7 +15,7 @@ void main(){float z=texture2D(tP,vUv).r;vec3 p=pv(vUv);float j=fract(52.9829189*
   for(int i=0;i<${q.ao};i++){float k=(float(i)+j)/${q.ao}.,an=float(i)*2.3999632+j*6.2832;vec2 u=vUv+vec2(cos(an),sin(an)*uTam.x/uTam.y)*rp*k;vec3 v=pv(u)-p;float l=dot(v,v);o+=max(0.,dot(v,n)-.04-.0012*-p.z)/(l+.12)*smoothstep(R*R*2.,0.,l);}
   ao=clamp(1.-o*2.6*R/${q.ao}.*.55,0.,1.);}
  float vl=0.;
- ${q.vol ? `{vec3 o=cameraPosition,w=(uCW*vec4(p,1.)).xyz,d=w-o;float L=length(d);d/=L;L=min(L,900.);float s=L/${q.vol}.,x=(j)*s;float c=dot(d,uSol),g=.72,f=(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)*.6+.09;f=min(f,.9);
+ ${q.vol ? `{vec3 o=uCW[3].xyz,w=(uCW*vec4(p,1.)).xyz,d=w-o;float L=length(d);d/=L;L=min(L,900.);float s=L/${q.vol}.,x=(j)*s;float c=dot(d,uSol),g=.72,f=(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)*.6+.09;f=min(f,.9);
   for(int i=0;i<${q.vol};i++){vec3 m=o+d*x;x+=s;vec4 h=uMS*vec4(m,1.);float v=1.;if(all(lessThan(abs(h.xyz-.5),vec3(.499))))v=step(h.z-.001,unpackRGBAToDepth(texture2D(tS,h.xy)));v*=sombraNuvem(m);vl+=v*exp(-max(m.y,0.)*.012)*s;}
   vl*=f*.00055;}` : ''}
  gl_FragColor=vec4(ao,vl,-p.z,1.);}`;
@@ -24,8 +24,8 @@ const BORRA = `varying vec2 vUv;uniform sampler2D tA;uniform vec2 uPx;void main(
 const JUNTA = `varying vec2 vUv;uniform sampler2D tC,tA;${POS}uniform mat4 uCW,uAnt;uniform vec3 uCorV;uniform float uMov;
 void main(){vec3 c;vec2 a=texture2D(tA,vUv).rg;float z=texture2D(tP,vUv).r;
  // para onde este ponto estava no quadro anterior: é o rastro do desfoque
- vec4 w=uCW*vec4(pv(vUv),1.),q=uAnt*w;vec2 v=(vUv-(q.xy/q.w*.5+.5))*uMov;float l=length(v);v*=min(1.,.035/max(l,1e-5));
- if(l>.0008){c=vec3(0.);float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));for(int i=0;i<9;i++)c+=min(texture2D(tC,vUv+v*((float(i)+j)/9.-.5)).rgb,vec3(30.));c/=9.;}else c=texture2D(tC,vUv).rgb;
+ vec3 pp=pv(vUv);vec4 w=uCW*vec4(pp,1.),q=uAnt*w;vec2 v=(vUv-(q.xy/q.w*.5+.5))*uMov*smoothstep(9.,18.,-pp.z);float l=length(v);v*=min(1.,.035/max(l,1e-5));
+ if(l>.0008){c=vec3(0.);float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));for(int i=0;i<9;i++)c+=min(texture2D(tC,vUv+v*((float(i)+j)/9.-.5)).rgb,vec3(30.));c/=9.;}else c=min(texture2D(tC,vUv).rgb,vec3(30.));
  c*=mix(vec3(a.r),vec3(1.),vec3(.10,.07,.06)*a.r);gl_FragColor=vec4(c+uCorV*a.g,1.);}`;
 // ACES ajustado, depois a correção de cor: sombras frias, luzes quentes, contraste e saturação conforme a hora
 const FINAL = `varying vec2 vUv;uniform sampler2D tC;uniform float uExp,uNoite,uDour,uT;

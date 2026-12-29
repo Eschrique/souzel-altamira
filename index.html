@@ -1,26 +1,32 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Império do Cais</title>
-<meta name="claude:search" content="Jogo 3D de administrar um império de mercadorias numa cidade portuária, em português. A pessoa compra terrenos, constrói armazéns e lojas, contrata equipe, compra caminhões e navios, abastece as lojas, exporta, investe na bolsa, compra concorrentes e disputa o ranking da cidade. Visto de cima com câmera livre, dia e noite, mar com reflexo e nuvens volumétricas. Gênero tycoon, simulador de comércio e logística.">
+<meta name="claude:search" content="Jogo 3D de negócios em terceira pessoa numa cidade portuária, em português. A pessoa anda e dirige pela cidade, aluga pontos, abre lojas, restaurantes, academias e outros negócios, dá nome e cor às fachadas, contrata equipe, usa caminhões e navios, investe na bolsa e compra concorrentes. Dia e noite, mar com reflexo e nuvens volumétricas. Gênero tycoon, simulador de empresa.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Império"><meta name="theme-color" content="#1b2023">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png">
 <link rel="stylesheet" href="estilo.css"></head><body>
-<canvas id="tela" aria-label="Cidade e porto em 3D. Arraste para mover, role para aproximar"></canvas>
+<canvas id="tela" aria-label="Cidade em 3D. WASD anda, E usa o que está perto, arrastar olha em volta"></canvas>
 <div id="etiquetas" aria-hidden="true"></div>
 <div id="hud" hidden>
  <header id="topo">
   <div class="caixa"><span class="rot">Caixa</span><strong id="caixa"></strong></div>
   <div class="hora"><span class="rot" id="dia"></span><strong id="relogio"></strong></div>
+  <div class="energia"><span class="rot">Energia</span><div class="barra"><i id="energia"></i></div></div>
   <div class="nivel"><span class="rot" id="nivel"></span><div class="barra"><i id="nivelB"></i></div><span class="rot" id="nivelT"></span></div>
   <div class="vel" role="group" aria-label="Velocidade do tempo"><button data-v="0" aria-label="Pausar"><svg viewBox="0 0 16 16"><path d="M5.5 3v10M10.5 3v10"/></svg></button><button data-v="1">1x</button><button data-v="2">2x</button><button data-v="4">4x</button></div>
   <div class="aj"><button data-aba="ajustes" aria-label="Ajustes"><svg viewBox="0 0 16 16"><path d="M2 5h7M13 5h1M2 11h1M7 11h7"/><circle cx="11" cy="5" r="2"/><circle cx="5" cy="11" r="2"/></svg></button></div>
  </header>
  <button id="objetivo" aria-expanded="true"></button>
  <aside id="painel" hidden aria-label="Detalhes"><div id="corpo"></div></aside>
- <nav id="abas" aria-label="Administração"><button data-aba="mercado">Mercado</button><button data-aba="frota">Frota</button><button data-aba="porto">Porto</button><button data-aba="bolsa">Bolsa</button><button data-aba="ranking">Ranking</button><button data-aba="contas">Contas</button></nav>
+ <nav id="abas" aria-label="Administração"><button data-aba="negocios">Negócios</button><button data-aba="mercado">Mercado</button><button data-aba="frota">Frota</button><button data-aba="porto">Porto</button><button data-aba="bolsa">Bolsa</button><button data-aba="ranking">Ranking</button><button data-aba="contas">Contas</button></nav>
+ <button id="mapa">Ver a cidade</button>
+ <canvas id="mini" width="320" height="320" aria-hidden="true"></canvas>
+ <button id="acao" hidden><kbd>E</kbd><span></span></button>
+ <div id="manche" hidden><i></i></div>
  <div id="avisos" role="status" aria-live="polite"></div>
 </div>
+<div id="sono" hidden>Dormindo</div>
 <div id="carga"><div><h1>Império do Cais</h1><p id="cargaT">Preparando o porto</p><div class="barra"><i id="cargaB"></i></div></div></div>
 <script type="module" src="js/jogo.js"></script>
 </body></html>

@@ -1,15 +1,18 @@
 # Império do Cais
 
-Jogo 3D de administração em que você cuida de um negócio de mercadorias numa cidade portuária. Compre terrenos, construa armazéns e lojas, contrate gente, compre caminhões e navios, exporte, invista na bolsa e compre os concorrentes. Funciona no navegador, no computador e no celular, e o progresso fica salvo no próprio aparelho.
+Jogo 3D de negócios em terceira pessoa. Você anda e dirige por uma cidade portuária, aluga um ponto, escolhe entre 22 tipos de negócio, põe nome e cor na fachada, atende no caixa e cresce até ter fábrica, navios e ações dos concorrentes. Funciona no navegador, no computador e no celular, e o progresso fica salvo no próprio aparelho.
 
 ## Como jogar
 
-- Arraste para mover, role ou use a pinça para aproximar, botão direito (ou dois dedos) para girar.
-- No teclado: WASD ou setas movem, Q e E giram, R e F inclinam, espaço pausa.
-- Toque num terreno para comprar e construir. Toque na corretora, no distribuidor ou no cais para abrir a bolsa, o mercado ou o porto.
+- Na rua: WASD ou setas andam e dirigem, Shift corre, E usa o que está perto, arrastar olha em volta. No celular, o dedo na esquerda anda e na direita olha.
+- M, ou "Ver a cidade", mostra a cidade de cima. Toque num prédio para abrir o painel dele.
+- Chegue perto de uma fachada com a placa "Aluga-se" e aperte E para começar.
+- A energia cai durante o dia: coma num restaurante, café ou mercado, ou durma em casa.
 - O cartão de objetivo, no canto, diz o próximo passo.
 
-O dia do jogo dura 4 minutos na velocidade normal. O relógio também comanda o sol, as sombras e as luzes da cidade.
+O dia do jogo dura 8 minutos na velocidade normal. O relógio também comanda o sol, as sombras e as luzes da cidade.
+
+As marcas dos concorrentes são de empresas reais, só pelo nome. Valores, ações, lojas e notícias são inventados, e as empresas não têm ligação com o jogo.
 
 ## Rodar no computador
 
@@ -29,18 +32,22 @@ Parâmetros de endereço para conferir a imagem: `?q=alta|media|baixa` escolhe a
 | Arquivo | O que faz |
 |---|---|
 | `js/economia.js` | dinheiro, prédios, estoque, caminhões, navios, níveis e objetivos |
+| `js/negocios.js` | os produtos e os tipos de negócio |
+| `js/rua.js` | personagem, carro, câmera de rua, pedestres e fregueses |
+| `js/pessoa.js` | modelos humanos animados, dobrados na placa de vídeo |
 | `js/bolsa.js` | ações, concorrentes, ranking e compra de empresas |
 | `js/malha.js` | ruas, lotes, rotas e trânsito |
 | `js/ceu.js` | atmosfera, nuvens volumétricas, sol, sombras suaves e luz dos HDRI |
 | `js/agua.js` | mar com reflexo planar |
 | `js/efeitos.js` | oclusão de ambiente, luz volumétrica, desfoque de movimento e correção de cor |
-| `js/geo.js`, `js/cidade.js`, `js/predios.js`, `js/veiculos.js` | o que aparece na cidade, desenhado com instanciamento |
+| `js/geo.js`, `js/cidade.js`, `js/fachada.js`, `js/predios.js`, `js/interior.js`, `js/veiculos.js` | o que aparece na cidade, desenhado com instanciamento |
 | `js/ui.js`, `js/jogo.js` | painéis, câmera, toque e laço do jogo |
 
-Economia, bolsa e malha não dependem da parte 3D e rodam no Node.
+Economia, negócios, bolsa e malha não dependem da parte 3D e rodam no Node.
 
 ## Créditos
 
 - [three.js](https://threejs.org), licença MIT (`js/vendor/three-LICENSE.txt`), com `fflate`, licença MIT.
+- Pessoas e movimentos: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), licença MIT (`data/gente.LICENCA.txt`), convertidos para um formato menor.
 - HDRIs de [Poly Haven](https://polyhaven.com), CC0, na versão reduzida do pacote `@pmndrs/assets`.
 - Fonte Sofia Sans Semi Condensed, licença SIL OFL 1.1.

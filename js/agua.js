@@ -1,10 +1,11 @@
 // Mar: reflexo planar (a cena desenhada de novo por baixo da linha d'água), ondas, espuma e brilho do sol
 import * as T from './vendor/three.module.min.js';
 import { U, CEU } from './ceu.js';
+import { MX } from './malha.js';
 
 export const NIVEL = -1.7;
-export const costa = x => { const a = Math.min(1, Math.max(0, (Math.abs(x) - 465) / 170)), s = a * a * (3 - 2 * a); return s * (34 * Math.sin(x * 0.0105) + 17 * Math.sin(x * 0.027 + 1) - 26); };
-const COSTA = `float costa(float x){float s=smoothstep(465.,635.,abs(x));return s*(34.*sin(x*.0105)+17.*sin(x*.027+1.)-26.);}`;
+export const costa = x => { const a = Math.min(1, Math.max(0, (Math.abs(x) - MX - 25) / 170)), s = a * a * (3 - 2 * a); return s * (34 * Math.sin(x * 0.0105) + 17 * Math.sin(x * 0.027 + 1) - 26); };
+const COSTA = `float costa(float x){float s=smoothstep(${MX + 25}.,${MX + 195}.,abs(x));return s*(34.*sin(x*.0105)+17.*sin(x*.027+1.)-26.);}`;
 
 export class Agua {
   constructor(cena, onda, q) {
@@ -23,7 +24,7 @@ export class Agua {
        vec3 N=normalize(vec3(n.x,1.,n.y));float nv=max(dot(N,v),.02),F=.02+.98*pow(1.-nv,5.);
        vec3 r=reflect(-v,N);r.y=abs(r.y);vec3 ref=corCeu(normalize(r+vec3(0.,.02,0.)));
        ${q.reflexo ? 'vec4 pr=uMt*vec4(vMundo,1.);vec2 uv=pr.xy/pr.w+n*vec2(.16,.34)*min(1.,60./d+.25);vec4 rr=textureLod(uRef,clamp(uv,.002,.998),1.2+2.2*smoothstep(60.,700.,d));ref=mix(ref,rr.rgb,rr.a);' : ''}
-       float fora=p.y-costa(p.x),cais=1.-smoothstep(462.,468.,abs(p.x)),raso=exp(-max(fora,0.)*.045)*(1.-cais);
+       float fora=p.y-costa(p.x),cais=1.-smoothstep(${MX + 22}.,${MX + 28}.,abs(p.x)),raso=exp(-max(fora,0.)*.045)*(1.-cais);
        float sn=sombraNuvem(vMundo);vec3 amb=textureLod(uLut,vec2(.5,.7),6.).rgb,luz=uLuzSol*max(uSol.y,0.)*sn*.32+amb;
        vec3 corpo=mix(vec3(.012,.060,.072),vec3(.10,.26,.24),raso)*luz*1.15;corpo+=vec3(.01,.05,.045)*uLuzSol*sn*max(0.,n.x*uSol.x+n.y*uSol.z)*.9;
        vec3 c=mix(corpo,ref,F);vec3 h=normalize(v+uSol);float nh=max(dot(normalize(vec3(n.x*1.25,1.,n.y*1.25)),h),0.);c+=uLuzSol*sn*(pow(nh,900.)*9.+pow(nh,140.)*.35)*(F*3.+.12);

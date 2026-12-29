@@ -2,7 +2,8 @@
 import * as T from './vendor/three.module.min.js';
 import { U, gancho } from './ceu.js';
 import { Geo, M, copias, pecas } from './geo.js';
-import { XS, ZS, LOTES, BERCOS, FORNECEDOR, CENTRO } from './malha.js';
+import { torre, casa } from './fachada.js';
+import { XS, ZS, MX, MZ, LOTES, BERCOS, FORNECEDOR, CENTRO, CASA, quadra } from './malha.js';
 import { costa, NIVEL } from './agua.js';
 
 const NC = XS.length - 1, NL = ZS.length - 1;
@@ -13,12 +14,12 @@ const val = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), a = x - X, b
 const fbm = (x, y) => val(x, y) * 0.5 + val(x * 2.1 + 7, y * 2.1) * 0.26 + val(x * 4.3, y * 4.3 + 3) * 0.14 + val(x * 8.7, y * 8.7) * 0.07;
 
 export function altura(x, z) {
-  const fora = z - costa(x), dx = Math.max(0, Math.abs(x) - 456), dz = Math.max(0, -460 - z), d = Math.hypot(dx, dz);
-  const cais = 1 - suave(463, 469, Math.abs(x));
+  const fora = z - costa(x), dx = Math.max(0, Math.abs(x) - MX - 16), dz = Math.max(0, MZ - 10 - z), d = Math.hypot(dx, dz);
+  const cais = 1 - suave(MX + 23, MX + 29, Math.abs(x));
   if (fora > 0) return cais * -9 + (1 - cais) * Math.max(-9, NIVEL - fora * 0.09);
   const praia = NIVEL + Math.min(-fora * 0.085, 2.6) - 0.9, terra = Math.max(0, praia);
   let h = suave(15, 420, d) * (fbm(x * 0.0042, z * 0.0042) * 190 - 22) + suave(500, 2600, d) * fbm(x * 0.0011 + 4, z * 0.0011) * 560 + suave(4, 60, d) * fbm(x * 0.03, z * 0.03) * 5;
-  h *= suave(6, 170, -fora) * (1 - 0.92 * suave(30, 8, Math.abs(x - 40)) * suave(-585, -565, z)); // corte da estrada até o túnel
+  h *= suave(6, 170, -fora) * (1 - 0.92 * suave(30, 8, Math.abs(x - 40)) * suave(MZ - 135, MZ - 115, z)); // corte da estrada até o túnel
   return dx > 0 || dz > 0 ? Math.max(0, h) + Math.min(praia, 0) * (1 - cais) + (terra ? 0 : 0) : 0;
 }
 
@@ -36,9 +37,9 @@ float ln(float d,float m,float w){return 1.-smoothstep(m-w,m+w,d);}`)
  vec3 gr=mix(texture2D(t_capim,p*.11).rgb,texture2D(t_capim,p*.023).rgb,.45);gr*=mix(vec3(.80,.86,.62),vec3(1.12,1.08,.80),r1.r*.6+r2.g*.4);
  vec3 mt=mix(vec3(.030,.052,.018),vec3(.062,.085,.028),r2.r*.7+r1.b*.3);float dist=length(vMundo-cameraPosition);
  float alto=smoothstep(4.,16.,vMundo.y);vec3 c=mix(gr,mt,alto*(.55+.45*smoothstep(300.,900.,dist)));c=mix(c,vec3(.20,.17,.14)*(.6+.8*r2.b),smoothstep(.34,.55,ing+(r2.g-.5)*.25));
- float praia=smoothstep(1.7,.75,vMundo.y+(r2.r-.5)*1.1)*step(450.,abs(p.x));vec3 ar=vec3(.62,.51,.36)*(.80+.35*texture2D(t_terra,p*.2).r+.12*r2.g);ar*=mix(.55,1.,smoothstep(-1.75,-.7,vMundo.y));c=mix(c,ar,praia);gR=mix(gR,.35,praia*smoothstep(-1.,-1.6,vMundo.y));
+ float praia=smoothstep(1.7,.75,vMundo.y+(r2.r-.5)*1.1)*step(${MX + 10}.,abs(p.x));vec3 ar=vec3(.62,.51,.36)*(.80+.35*texture2D(t_terra,p*.2).r+.12*r2.g);ar*=mix(.55,1.,smoothstep(-1.75,-.7,vMundo.y));c=mix(c,ar,praia);gR=mix(gR,.35,praia*smoothstep(-1.,-1.6,vMundo.y));
  // cidade
- bool cid=abs(p.x)<449.&&p.y>-459.&&p.y<.01;float tun=step(abs(p.x-40.),7.5)*step(p.y,-458.)*step(-600.,p.y);
+ bool cid=abs(p.x)<${MX + 9}.&&p.y>${MZ - 9}.&&p.y<.01;float tun=step(abs(p.x-40.),7.5)*step(p.y,${MZ - 8}.)*step(${MZ - 150}.,p.y);
  if(cid||tun>.5){float fx=mod(p.x+320.,80.)-40.,fz=mod(p.y+90.,80.)-40.,ax=abs(fx),az=abs(fz);if(p.y>-10.)az=99.;if(p.y>-41.)az=99.;if(tun>.5)az=99.;
   float rua=step(ax,6.)*step(p.y,-41.),av=step(az,9.),pista=max(rua,av);
   vec3 as=texture2D(t_asfalto,p*.14).rgb*1.25;as=mix(as,texture2D(t_asfalto,p*.031).rgb*1.2,.4);as*=.80+.42*r2.r;as*=1.-.20*smoothstep(.35,.0,abs(abs(rua>.5&&av<.5?ax-2.6:az-2.6)-.8));
@@ -64,10 +65,10 @@ float ln(float d,float m,float w){return 1.-smoothstep(m-w,m+w,d);}`)
 }
 
 function terreno(m) {
-  const nx = 300, nz = 230, P = new Float32Array(nx * nz * 3), I = [], q = (t, a, b) => a * t + b * t * t * t * Math.abs(t);
+  const nx = 360, nz = 300, P = new Float32Array(nx * nz * 3), I = [], q = (t, a, b) => a * t + b * t * t * t * Math.abs(t);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = (j * nx + i) * 3, x = q(i / (nx - 1) * 2 - 1, 800, 3300), z = 45 - q(j / (nz - 1), 900, 3500);
-    P[k] = x; P[k + 2] = z; P[k + 1] = Math.abs(x) < 460 && z > -462 ? -0.6 - (z > -6 ? 9 : 0) : altura(x, z); // a cidade tem piso próprio
+    const k = (j * nx + i) * 3, x = q(i / (nx - 1) * 2 - 1, 1250, 3300), z = 45 - q(j / (nz - 1), 1500, 3300);
+    P[k] = x; P[k + 2] = z; P[k + 1] = Math.abs(x) < MX + 20 && z > MZ - 12 ? -0.6 - (z > -6 ? 9 : 0) : altura(x, z); // a cidade tem piso próprio
   }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; I.push(a, a + 1, a + nx, a + 1, a + nx + 1, a + nx); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
@@ -116,24 +117,6 @@ export function guindaste() { // portêiner: pernas, lança sobre o mar, cabine
 }
 export function carrinho() { const g = new Geo(), e = { c: 0x2b2f33 }; g.caixa(5.6, 1, 4, 0, -0.4, 0, e); g.caixa(2, 2.2, 2.2, 3.4, -2.4, 0, { c: 0xd9d6cc, m: M.vidro }); return g.fim(); }
 
-const torre = (g, x, z, r, fator) => {
-  const w = 17 + r() * 8, d = 15 + r() * 7, est = r(), an = 5 + Math.floor(r() * (est > 0.62 ? 22 : 13) * fator), alt = an * 3.3, cs = [0xb9ab94, 0xa8a49a, 0xc4bba8, 0x9d8875, 0x8f9793, 0xb08e74], c = cs[Math.floor(r() * cs.length)], teto = { c: 0x77756f, m: M.concreto };
-  g.caixa(30, 0.1, 27, x, 0.16, z, { c: 0x8b8982, m: M.concreto });
-  g.caixa(w + 3, 4.2, d + 3, x, 0.2, z, { c: 0x6f6a62, m: M.vidro, topo: teto });
-  const y = 4.4;
-  if (est > 0.62) { g.caixa(w, alt, d, x, y, z, { c: 0x59646a, m: M.vidro, topo: teto }); g.caixa(w * 0.62, alt * 0.22, d * 0.62, x, y + alt, z, { c: 0x59646a, m: M.vidro, topo: teto }); for (const s of [-1, 1]) g.caixa(0.7, alt + 1.4, d + 0.5, x + s * w / 2, y, z, { c: 0xa9abaa, m: M.liso }); }
-  else {
-    g.caixa(w, alt, d, x, y, z, { c, m: M.janelas, topo: teto }); g.caixa(w + 0.7, 0.9, d + 0.7, x, y + alt, z, { c, m: M.reboco, topo: teto }); g.caixa(3.4, alt + 3.6, d * 0.4, x + w / 2 - 0.8, y, z, { c: cs[(cs.indexOf(c) + 2) % 6], m: M.reboco, topo: teto });
-    if (est > 0.25) for (let k = 1; k < an; k++) for (const s of [-1, 1]) { g.caixa(w * 0.34, 0.16, 1.5, x - w * 0.2, y + k * 3.3, z + s * (d / 2 + 0.7), { c: 0xb8b4aa, m: M.reboco }); g.caixa(w * 0.34, 0.95, 0.07, x - w * 0.2, y + k * 3.3 + 0.16, z + s * (d / 2 + 1.42), { c: 0x3e4a50, m: M.liso }); }
-  }
-  const ty = y + alt * (est > 0.62 ? 1.22 : 1) + 0.9; for (let k = 0; k < 4; k++) g.caixa(1.5 + r() * 2, 1.2 + r(), 1.5 + r() * 1.5, x + (r() - 0.5) * w * 0.45, ty - 0.1, z + (r() - 0.5) * d * 0.45, { c: 0x9a9b98, m: M.metal }); g.cil(0.08, 7, x, ty, z, { c: 0x555555 }, 0.03, 5);
-};
-const casa = (g, x, z, r, giro) => {
-  const w = 9 + r() * 3, d = 8 + r() * 2, h = r() > 0.7 ? 6.2 : 3.3, c = [0xd2c3a3, 0xb9c1b3, 0xc9a48a, 0xd8d3c6, 0x9fb0b5, 0xc0966a][Math.floor(r() * 6)];
-  g.galpao(w, h, d, 1.9, x, 0.16, z, { c, m: M.janelas }, { c: [0xa8553a, 0x8f4a35, 0x7a6a5f][Math.floor(r() * 3)], m: M.telha }); g.caixa(1.1, 2.2, 0.14, x + 1.6, 0.16, z + giro * (d / 2 + 0.02), { c: 0x4a2f20, m: M.madeira });
-  for (const s of [-1, 1]) g.caixa(0.15, 1.3, 13, x + s * 7.2, 0.16, z, { c: 0xb0aa9c, m: M.reboco });
-};
-
 // Bolsa e corretora: colunata de pedra sobre escadaria, frontão, praça com espelho d'água
 function corretora(g, x, z) {
   const p = { c: 0xc9c2b0, m: M.reboco }, e = { c: 0xa9a498, m: M.concreto }, y = 1.8;
@@ -148,43 +131,65 @@ function corretora(g, x, z) {
   for (const s of [-1, 1]) { g.cil(0.14, 15, x + s * 21, 0.3, z + 10, { c: 0xa8abab, m: M.liso }, 0.08, 8); g.caixa(3.4, 2, 0.06, x + s * 21 + 1.8, 12.8, z + 10, { c: s > 0 ? 0x9c331b : 0x2a5d44, m: M.liso }); for (let i = 0; i < 4; i++) g.caixa(0.5, 0.3, 2.2, x + s * 17, 0.3, z + 14 + i * 3, { c: 0x6b5338, m: M.madeira }); }
 }
 
+// pedaços da cidade em setores de três quadras: o que está fora da tela não é desenhado
+const setor = (x, z) => Math.floor((x + MX) / 240) + ',' + Math.floor(-z / 240);
+export function porSetor(geo, lista, m = pecas()) {
+  const g = {}; lista.forEach(l => (g[setor(l[0], l[2])] ??= []).push(l));
+  return Object.values(g).map(l => { const o = copias(geo, l, m); o.computeBoundingSphere(); return o; });
+}
+const banco = () => { const g = new Geo(); for (const k of [-0.7, 0.7]) g.caixa(0.08, 0.42, 0.45, k, 0, 0, { c: 0x2b2f31, m: M.metal }); for (let i = 0; i < 4; i++) g.caixa(1.8, 0.05, 0.1, 0, 0.42, -0.18 + i * 0.12, { c: 0x7a5636, m: M.madeira }); for (let i = 0; i < 3; i++) g.caixa(1.8, 0.1, 0.04, 0, 0.56 + i * 0.14, -0.25, { c: 0x7a5636, m: M.madeira }); return g.fim(); };
+const lixeira = () => new Geo().cil(0.05, 1, 0, 0, 0, { c: 0x3a3f41 }, 0.05, 6).cil(0.2, 0.55, 0, 0.45, 0.2, { c: 0xb5641d }, 0.24, 10).fim();
+const ponto = () => { const g = new Geo(), e = { c: 0x34383a, m: M.metal }; for (const x of [-1.9, 1.9]) for (const z of [-0.6, 0.6]) g.caixa(0.09, 2.5, 0.09, x, 0, z, e); g.caixa(4.4, 0.12, 1.8, 0, 2.5, 0.05, e); g.caixa(3.7, 0.08, 0.45, 0, 0.45, -0.3, { c: 0x7a5636, m: M.madeira }); g.caixa(3.7, 1.7, 0.03, 0, 0.6, -0.62, { c: 0x59646a, m: M.piso }); g.caixa(1.1, 1.7, 0.1, 2.5, 0.5, 0, { c: 0x9c331b }); g.caixa(0.3, 0.05, 1.2, 0, 2.46, 0, { c: 0xfff0d0, m: M.luz }); return g.fim(); };
+const banca = () => { const g = new Geo(); g.caixa(3.6, 2.5, 2, 0, 0, 0, { c: 0x355f4c, m: M.metal, topo: { c: 0x2a4a3c, m: M.metal } }); g.caixa(3.9, 0.12, 2.9, 0, 2.5, 0.3, { c: 0x2a4a3c, m: M.metal }); g.caixa(3.2, 1.7, 0.1, 0, 0.6, 1.02, { c: 0x4a4d4c, m: M.vitrine }); return g.fim(); };
+
 export function monta(cena, tex, q) {
-  const r = dado(42), mC = chao(tex), g = new Geo(), fora = { arvores: null, guind: [] };
+  const r = dado(42), mC = chao(tex), g = new Geo(), fora = { sol: {}, estacionados: [], lod: [] }, geos = {}, geo = (x, z) => geos[setor(x, z)] ??= new Geo();
+  // o que barra a passagem, por quadra: [x0, x1, z0, z1, altura]
+  const NOK = (c, l) => c + ',' + l, barra = (x0, x1, z0, z1, h = 30) => { for (let c = Math.floor((x0 + MX) / 80); c <= Math.floor((x1 + MX) / 80); c++) for (let l = Math.floor((-50 - z1) / 80); l <= Math.floor((-50 - z0) / 80); l++) (fora.sol[NOK(c, l)] ??= []).push([x0, x1, z0, z1, h]); };
   cena.add(terreno(mC));
   // pista plana, quadras com meio-fio de 15 cm e muro do cais, todas com o mesmo material
-  const piso = new Geo(), o = { c: 0xffffff };
-  piso.quad([-460, 0, -41], [460, 0, -41], [460, 0, -462], [-460, 0, -462], o); piso.quad([-466, 0.02, 0], [466, 0.02, 0], [466, 0.02, -41], [-466, 0.02, -41], o); piso.quad([32, 0.05, -600], [32, 0.05, -460], [48, 0.05, -460], [48, 0.05, -600], o);
+  const piso = new Geo(), o = { c: 0xffffff }, B = MX + 20, F = MZ - 12, K = MX + 26;
+  piso.quad([-B, 0, -41], [B, 0, -41], [B, 0, F], [-B, 0, F], o); piso.quad([-K, 0.02, 0], [K, 0.02, 0], [K, 0.02, -41], [-K, 0.02, -41], o); piso.quad([32, 0.05, MZ - 150], [32, 0.05, MZ - 10], [48, 0.05, MZ - 10], [48, 0.05, MZ - 150], o);
   for (let c = 0; c < NC; c++) for (let l = 0; l < NL; l++) piso.caixa(68, 0.15, 62, XS[c] + 40, 0, ZS[l] - 40, o);
   const pm = piso.malha(mC); pm.castShadow = false; cena.add(pm);
   const conc = { c: 0x8c8a84, m: M.concreto };
-  g.quad([-466, -12, 0], [466, -12, 0], [466, 0.02, 0], [-466, 0.02, 0], conc); g.quad([466, -12, 0], [466, -12, -45], [466, 0.02, -45], [466, 0.02, 0], conc); g.quad([-466, -12, -45], [-466, -12, 0], [-466, 0.02, 0], [-466, 0.02, -45], conc);
-  g.caixa(932, 0.35, 0.6, 0, 0.02, -0.3, { c: 0xb9a13a, m: M.concreto });
-  for (let x = -456; x <= 456; x += 12) { g.caixa(1, 3, 0.7, x, -2.6, 0.35, { c: 0x17181a }); if (x % 24 === 0) g.cil(0.28, 0.75, x, 0.02, -1.4, { c: 0x2c2f31 }, 0.36, 10); }
-  // cidade fora dos lotes do jogador
+  g.quad([-K, -12, 0], [K, -12, 0], [K, 0.02, 0], [-K, 0.02, 0], conc); g.quad([K, -12, 0], [K, -12, -45], [K, 0.02, -45], [K, 0.02, 0], conc); g.quad([-K, -12, -45], [-K, -12, 0], [-K, 0.02, 0], [-K, 0.02, -45], conc);
+  g.caixa(2 * K, 0.35, 0.6, 0, 0.02, -0.3, { c: 0xb9a13a, m: M.concreto });
+  for (let x = -MX - 8; x <= MX + 8; x += 12) { g.caixa(1, 3, 0.7, x, -2.6, 0.35, { c: 0x17181a }); if (x % 24 === 0) g.cil(0.28, 0.75, x, 0.02, -1.4, { c: 0x2c2f31 }, 0.36, 10); }
+  // prédios da cidade: tudo que não é ponto comercial do jogo
+  const ocupado = new Set(LOTES.map(l => [l.c, l.r, l.lx, l.lz].join())), arv = [], bancos = [], lixo = [], pontos = [], bancas = [];
   for (let c = 0; c < NC; c++) for (let l = 0; l < NL; l++) {
-    if ((c >= 2 && c <= 8 && l < 3) || (c === 9 && l === 1) || (c === 5 && l === 3)) continue; // lotes, distribuidor, bolsa
-    const centro = l >= 3 && c >= 2 && c <= 8;
-    for (const a of [-1, 1]) for (const b of [-1, 1]) {
-      const x = XS[c] + 40 + a * 15.5, z = ZS[l] - 40 + b * 14;
-      if (centro || r() < 0.16) torre(g, x, z, r, centro ? 1.5 - Math.abs(c - 5) * 0.2 - (l - 3) * 0.25 : 0.35); else { casa(g, x - 7.6, z, r, b); casa(g, x + 7.6, z, r, b); }
+    const t = quadra(c, l), X = XS[c] + 40, Z = ZS[l] - 40, G = geo(X, Z), centro = Math.max(0.3, 1.45 - Math.hypot((c - 9) / 6, (l - 3.5) / 3.5) * 0.75);
+    if (t === 'praca') {
+      const e = { c: 0xb1aa9a, m: M.piso }; G.caixa(60, 0.05, 3.4, X, 0.14, Z, e); G.caixa(3.4, 0.05, 54, X, 0.14, Z, e); G.cil(8, 0.06, X, 0.14, Z, e, 8, 28); G.cil(4, 0.55, X, 0.15, Z, { c: 0xa9a498, m: M.concreto }, 3.9, 24); G.cil(3.6, 0.04, X, 0.68, Z, { c: 0x1b4048, m: M.piso }, 3.6, 24); G.cil(0.5, 1.6, X, 0.6, Z, { c: 0xa9a498, m: M.concreto }, 0.35, 12); G.cil(0.3, 0.2, X, 2.2, Z, { c: 0xa9a498, m: M.concreto }, 1.3, 16); barra(X - 3.4, X + 3.4, Z - 3.4, Z + 3.4, 2.4);
+      for (let k = 0; k < 34; k++) { const x = X + (r() - 0.5) * 60, z = Z + (r() - 0.5) * 54; if (Math.abs(x - X) > 3.4 && Math.abs(z - Z) > 3.4 && Math.hypot(x - X, z - Z) > 10) arv.push([x, z, 0.75 + r() * 0.6]); }
+      for (const [a, b, h] of [[-14, 2.6, Math.PI], [14, 2.6, Math.PI], [-14, -2.6, 0], [14, -2.6, 0], [-24, 2.6, Math.PI], [24, -2.6, 0]]) bancos.push([X + a, 0.15, Z + b, h]); lixo.push([X + 10, 0.15, Z + 2.6], [X - 10, 0.15, Z - 2.6]);
+      continue;
+    }
+    if (t === 'bolsa' || t === 'forn') continue;
+    for (const a of [0, 1]) for (const b of [0, 1]) {
+      if (ocupado.has([c, l, a, b].join()) || (t === 'casa' && a)) continue;
+      const x = t === 'casa' ? CASA.x : X + (a ? 15.5 : -15.5), z = Z + (b ? -14 : 14), gi = b ? -1 : 1;
+      if (t === 'casas') for (const k of [-7.6, 7.6]) for (const s of casa(G, x + k, z, r, gi)) barra(...s); else barra(...torre(G, x, z, r, centro));
     }
   }
-  corretora(g, CENTRO.x, CENTRO.z);
+  corretora(geo(CENTRO.x, CENTRO.z), CENTRO.x, CENTRO.z); barra(CENTRO.x - 18, CENTRO.x + 18, CENTRO.z - 22, CENTRO.z - 4.4); barra(CENTRO.x - 11, CENTRO.x + 11, CENTRO.z + 14.5, CENTRO.z + 21.5, 0.8);
+  { const { x, z } = CASA, G = geo(x, z); G.caixa(3.2, 2.9, 0.3, x, 0.2, z - 13.6, { c: 0x4a2f20, m: M.madeira }); barra(x - 1.6, x + 1.6, z - 13.8, z - 9, 4); }
   // distribuidor: o grande atacado de onde vem a mercadoria
-  { const { x, z } = FORNECEDOR, cl = { c: 0xc9cbc8, m: M.metal }, az = { c: 0x34566e, m: M.metal };
-    g.caixa(62, 0.1, 56, x, 0.16, z - 14, conc); g.galpao(56, 10, 30, 3.4, x, 0.2, z - 24, cl, { c: 0x8d9698, m: M.metal }); g.caixa(56.3, 1.8, 30.3, x, 7.6, z - 24, az);
-    for (let i = -3; i <= 3; i++) { g.caixa(3.6, 4, 0.2, x + i * 7.4, 1.2, z - 8.9, { c: 0x6d7375, m: M.metal }); g.caixa(4.4, 1, 1.2, x + i * 7.4, 0.2, z - 8.4, { c: 0x2a2b2c }); g.caixa(4.6, 0.25, 1.8, x + i * 7.4, 5.6, z - 8.1, az); }
+  { const { x, z } = FORNECEDOR, cl = { c: 0xc9cbc8, m: M.metal }, az = { c: 0x34566e, m: M.metal }, g = geo(x, z);
+    g.caixa(62, 0.1, 56, x, 0.16, z - 14, conc); g.galpao(56, 10, 30, 3.4, x, 0.2, z - 24, cl, { c: 0x8d9698, m: M.metal }); g.caixa(56.3, 1.8, 30.3, x, 7.6, z - 24, az); barra(x - 28, x + 28, z - 39, z - 8.4); barra(x + 16, x + 28, z - 8.6, z - 0.6);
+    for (let i = -3; i <= 3; i++) { g.caixa(3.6, 4, 0.2, x + i * 7.4, 1.2, z - 8.9, { c: 0x6d7375, m: M.rolo }); g.caixa(4.4, 1, 1.2, x + i * 7.4, 0.2, z - 8.4, { c: 0x2a2b2c }); g.caixa(4.6, 0.25, 1.8, x + i * 7.4, 5.6, z - 8.1, az); }
     g.caixa(12, 6.6, 8, x + 22, 0.2, z - 4.6, { c: 0xb9b4a8, m: M.vidro, topo: conc }); }
   // boca do túnel
-  g.caixa(26, 13, 6, 40, 0, -596, { c: 0x77736b, m: M.concreto }); g.caixa(15, 7.6, 0.4, 40, 0, -592.9, { c: 0x050505 }); for (const s of [-1, 1]) g.caixa(3, 9, 26, 40 + s * 14.5, 0, -580, { c: 0x77736b, m: M.concreto });
+  g.caixa(26, 13, 6, 40, 0, MZ - 146, { c: 0x77736b, m: M.concreto }); g.caixa(15, 7.6, 0.4, 40, 0, MZ - 142.9, { c: 0x050505 }); for (const s of [-1, 1]) g.caixa(3, 9, 26, 40 + s * 14.5, 0, MZ - 130, { c: 0x77736b, m: M.concreto });
   // depósito aduaneiro no cais
-  for (const x of [-392, 392, -300]) { g.galpao(44, 8, 18, 3, x, 0.05, -27, { c: 0x9a5a3c, m: M.tijolo }, { c: 0x6f7678, m: M.metal }); for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) g.caixa(4, 4.8, 0.15, x + i * 8, 0.05, -27 + s * 9.05, { c: 0x34423d, m: M.madeira }); }
-  cena.add(g.malha());
+  for (const x of [-690, -600, -510, -420, -330, 420, 510, 600, 690]) { barra(x - 22, x + 22, -36, -18); g.galpao(44, 8, 18, 3, x, 0.05, -27, { c: 0x9a5a3c, m: M.tijolo }, { c: 0x6f7678, m: M.metal }); for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) g.caixa(4, 4.8, 0.15, x + i * 8, 0.05, -27 + s * 9.05, { c: 0x34423d, m: M.madeira }); }
+  cena.add(g.malha()); for (const k in geos) cena.add(geos[k].malha());
 
   // pátio de contêineres
   const ct = new Geo().caixa(12.19, 2.59, 2.44, 0, 0, 0, { c: 0xffffff, m: M.container, inst: 1 }); for (const s of [-1, 1]) { ct.caixa(0.05, 2.45, 2.3, s * 6.1, 0.07, 0, { c: 0xd8d8d8, inst: 1 }); for (const b of [-0.75, -0.3, 0.3, 0.75]) ct.caixa(0.06, 2.4, 0.05, s * 6.14, 0.1, b, { c: 0x9a9a98 }); }
   fora.contGeo = ct.fim(); const pilhas = [];
-  for (let x = -262; x <= 360; x += 13.4) for (let k = 0; k < 5; k++) {
+  for (let x = -262; x <= 380; x += 13.4) for (let k = 0; k < 5; k++) {
     if (BERCOS.some(b => Math.abs(b - x) < 15)) continue;
     const n = Math.floor(r() * 4.4 * (k === 0 || k === 4 ? 0.7 : 1)); for (let y = 0; y < n; y++) pilhas.push([x + (r() - 0.5) * 0.3, 0.03 + y * 2.6, -34 + k * 3.1, r() > 0.5 ? 0 : Math.PI, CORES_CONT[Math.floor(r() * 9)]]);
   }
@@ -194,28 +199,41 @@ export function monta(cena, tex, q) {
   // postes e a poça de luz de cada um
   const po = new Geo().cil(0.13, 8.4, 0, 0, 0, { c: 0x43484a }, 0.07, 8); po.barra([0, 8.2, 0], [0, 8.9, 2.4], 0.1, { c: 0x43484a }); po.caixa(0.34, 0.14, 0.9, 0, 8.82, 2.6, { c: 0x43484a }); po.caixa(0.26, 0.05, 0.7, 0, 8.78, 2.6, { c: 0xffd9a0, m: M.luz });
   const pos = [], pocas = [];
-  for (const z of ZS) for (let x = -422; x <= 422; x += 40) for (const s of [-1, 1]) { const X = x + (s > 0 ? 12 : -6); if (Math.abs(((X + 320) % 80) - 40) < 9) continue; pos.push([X, 0.15, z + s * 9.8, s > 0 ? Math.PI : 0]); pocas.push([X, z + s * 7.2]); }
-  for (const x of XS) for (const l of [0, 1, 2, 3, 4]) for (const s of [-1, 1]) { pos.push([x + s * 6.8, 0.15, ZS[l] - 40 + s * 12, s > 0 ? -Math.PI / 2 : Math.PI / 2]); pocas.push([x + s * 4.2, ZS[l] - 40 + s * 12]); }
-  for (let x = -440; x <= 440; x += 55) { pos.push([x, 0.02, -17.5, 0]); pocas.push([x, -15]); }
-  cena.add(copias(po.fim(), pos)); cena.add(fora.pocas = luzes(pocas.map(([x, z]) => [x, 0.22, z, 0, 19, 19]), [1, 0.6, 0.28], 0.17));
+  for (const z of ZS) for (let x = -742; x <= 742; x += 40) for (const s of [-1, 1]) { const X = x + (s > 0 ? 12 : -6); if (Math.abs(((X + 320) % 80) - 40) < 9) continue; pos.push([X, 0.15, z + s * 9.8, s > 0 ? Math.PI : 0]); pocas.push([X, z + s * 7.2]); }
+  for (const x of XS) for (let l = 0; l < NL; l++) for (const s of [-1, 1]) { pos.push([x + s * 6.8, 0.15, ZS[l] - 40 + s * 12, s > 0 ? -Math.PI / 2 : Math.PI / 2]); pocas.push([x + s * 4.2, ZS[l] - 40 + s * 12]); }
+  for (let x = -740; x <= 740; x += 55) { pos.push([x, 0.02, -17.5, 0]); pocas.push([x, -15]); }
+  cena.add(...porSetor(po.fim(), pos)); cena.add(fora.pocas = luzes(pocas.map(([x, z]) => [x, 0.17, z, 0, 19, 19]), [1, 0.6, 0.28], 0.17));
 
   // vegetação: mata nos morros, árvores nas calçadas e nos lotes vagos, palmeiras na orla
   const mF = folha(tex, 'folha'), tr = new Geo().cil(0.3, 4.4, 0, 0, 0, { c: 0x4b3a2b, m: M.madeira }, 0.16, 7).fim(), cop = paraGeo(copa(q.folhas, 2.9, [[0, 0], [1, 0], [2, 0], [3, 1]], 5)).translate(0, 5.6, 0), lng = paraGeo(copa(16, 3.4, [[0, 0], [1, 0]], 9)).translate(0, 4.6, 0);
   const perto = [], longe = [], palm = [], tom = () => new T.Color().setHSL(0.21 + r() * 0.09, 0.16 + r() * 0.2, 0.36 + r() * 0.22).getHex();
-  fora.doLote = LOTES.map(() => []);
-  for (const l of LOTES) for (let k = 0; k < 3; k++) { fora.doLote[l.id].push(perto.length); perto.push([l.x + (r() - 0.5) * 25, 0.1, l.z + (r() - 0.5) * 20, r() * 6, tom(), 0.6 + r() * 0.75]); }
-  for (let c = 0; c < NC; c++) for (let l = 0; l < NL; l++) for (const s of [-1, 1]) for (let k = -2; k <= 2; k++) if (r() > 0.35) perto.push([XS[c] + 40 + k * 13 + 3, 0.12, ZS[l] - 40 + s * 28.7, r() * 6, tom(), 0.62 + r() * 0.3]);
-  for (let i = 0; i < q.arvores * 6 && longe.length < q.arvores; i++) {
-    const a = r() * 6.283, d = 20 + 1500 * r() ** 1.9, x = Math.sign(Math.cos(a)) * (Math.abs(Math.cos(a)) > 0.35 ? 465 : 0) + Math.cos(a) * d, z = -230 + (Math.sin(a) < 0 ? -240 : 0) + Math.sin(a) * d, h = altura(x, z);
-    if (h < 1.5 || (Math.abs(x) < 462 && z > -466) || (Math.abs(x - 40) < 24 && z > -610) || fbm(x * 0.011, z * 0.011) < 0.42 - Math.min(0.25, h * 0.004)) continue;
-    const s = 0.95 + r() * 1.1; (d < 260 && perto.length < q.perto ? perto : longe).push([x, h - 0.3, z, r() * 6, tom(), s]);
+  for (const [x, z, s] of arv) perto.push([x, 0.1, z, r() * 6, tom(), s]);
+  // calçada: árvores longe das portas, bancos, lixeiras, pontos de ônibus, bancas e carros estacionados
+  for (let c = 0; c < NC; c++) for (let l = 0; l < NL; l++) {
+    const X = XS[c] + 40, Z = ZS[l] - 40;
+    for (const s of [-1, 1]) {
+      for (const k of [-31.5, 0, 31.5]) if (r() > 0.2) perto.push([X + k, 0.12, Z + s * 29.8, r() * 6, tom(), 0.6 + r() * 0.25]);
+      if (r() < 0.3) bancos.push([X + 4, 0.15, Z + s * 29.6, s > 0 ? Math.PI : 0]); if (r() < 0.5) lixo.push([X - 3.4, 0.15, Z + s * 30.2, r() * 6]);
+      if (r() < 0.14) pontos.push([X + 27, 0.15, Z + s * 29.4, s > 0 ? 0 : Math.PI]); else if (r() < 0.07) bancas.push([X - 27, 0.15, Z + s * 29.7, s > 0 ? Math.PI : 0]);
+      for (const k of [-16, -9, 9, 16]) if (r() < 0.2 && c > 0) fora.estacionados.push([XS[c] + s * 4.95, 0.02, Z + k + r(), s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.floor(r() * 4)]);
+    }
   }
-  for (let i = 0; i < 130; i++) { const s = i % 2 ? 1 : -1, x = s * (476 + r() * 420), z = costa(x) - 16 - r() * 26; palm.push([x, altura(x, z) - 0.2, z, r() * 6, null, 0.85 + r() * 0.5]); }
-  for (let x = -450; x <= 450; x += 16) if (Math.abs(((x + 320) % 80) - 40) > 9 && !BERCOS.some(b => Math.abs(b - x) < 20)) palm.push([x, 0.05, -39.4, r() * 6, null, 0.8 + r() * 0.25]);
+  for (const [x, , z] of bancas) barra(x - 1.9, x + 1.9, z - 1.1, z + 1.1, 2.6);
+  for (const [x, , z] of fora.estacionados) barra(x - 0.95, x + 0.95, z - 2.3, z + 2.3, 1.4);
+  cena.add(...porSetor(banco(), bancos), ...porSetor(lixeira(), lixo), ...porSetor(ponto(), pontos), ...porSetor(banca(), bancas));
+  for (let i = 0; i < q.arvores * 6 && longe.length < q.arvores; i++) {
+    const a = r() * 6.283, d = 20 + 1500 * r() ** 1.9, x = Math.sign(Math.cos(a)) * (Math.abs(Math.cos(a)) > 0.35 ? MX + 25 : 0) + Math.cos(a) * d, z = MZ / 2 + (Math.sin(a) < 0 ? MZ / 2 - 20 : 0) + Math.sin(a) * d, h = altura(x, z);
+    if (h < 1.5 || (Math.abs(x) < MX + 22 && z > MZ - 16) || (Math.abs(x - 40) < 24 && z > MZ - 160) || fbm(x * 0.011, z * 0.011) < 0.42 - Math.min(0.25, h * 0.004)) continue;
+    const s = 0.95 + r() * 1.1; longe.push([x, h - 0.3, z, r() * 6, tom(), s]);
+  }
+  for (let i = 0; i < 130; i++) { const s = i % 2 ? 1 : -1, x = s * (MX + 36 + r() * 420), z = costa(x) - 16 - r() * 26; palm.push([x, altura(x, z) - 0.2, z, r() * 6, null, 0.85 + r() * 0.5]); }
+  for (let x = -770; x <= 770; x += 16) if (Math.abs(((x + 320) % 80) - 40) > 9 && !BERCOS.some(b => Math.abs(b - x) < 20)) palm.push([x, 0.05, -39.4, r() * 6, null, 0.8 + r() * 0.25]);
   const tp = new Geo(); { let a = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const b = [0.5 * (i / 5) ** 2, i * 1.55, 0]; tp.barra(a, b, 0.34 - i * 0.025, { c: 0x6b5a47, m: M.madeira }); a = b; } }
-  fora.copas = copias(cop, perto, mF); fora.troncos = copias(tr, perto.map(p => [...p.slice(0, 4), null, p[5]])); const ml = copias(lng, longe, mF); ml.castShadow = false;
-  const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); cena.add(fora.copas, fora.troncos, ml, fr, copias(tp.fim(), palm));
-  for (const o of [fora.copas, fora.troncos, ml, fr]) o.frustumCulled = false;
+  const ml = copias(lng, longe, mF), fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); ml.castShadow = false; ml.frustumCulled = fr.frustumCulled = false; cena.add(ml, fr, ...porSetor(tp.fim(), palm));
+  // de longe a copa da rua vira a versão de poucas folhas
+  const sm = paraGeo(copa(14, 3.3, [[0, 0], [1, 0], [2, 0]], 9)).translate(0, 5.6, 0), A = porSetor(cop, perto, mF), D = porSetor(sm, perto, mF); D.forEach(o => o.castShadow = false); cena.add(...A, ...D, ...porSetor(tr, perto.map(p => [...p.slice(0, 4), null, p[5]])));
+  fora.lod = A.map((a, i) => [a, D[i], a.boundingSphere]);
+  fora.atualiza = cam => { for (const [a, b, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + 90; a.visible = p; b.visible = !p; } };
   return fora;
 }
 

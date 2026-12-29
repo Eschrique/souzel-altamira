@@ -1,13 +1,14 @@
 // Ruas, lotes e veículos em movimento. Sem gráficos: roda também no teste em Node.
-export const XS = Array.from({ length: 12 }, (_, i) => -440 + i * 80); // ruas (norte-sul)
-export const ZS = [-50, -130, -210, -290, -370, -450]; // avenidas (leste-oeste)
-export const MEIA_RUA = 6, MEIA_AV = 9, NX = XS.length, NZ = ZS.length, TUNEL = NX * NZ;
-const K = 256; // base da chave de um trecho a→b
+export const XS = Array.from({ length: 20 }, (_, i) => -760 + i * 80); // ruas (norte-sul)
+export const ZS = Array.from({ length: 12 }, (_, i) => -50 - i * 80); // avenidas (leste-oeste)
+export const MX = 760, MZ = -930; // meia largura e fundo da cidade
+export const NX = XS.length, NZ = ZS.length, TUNEL = NX * NZ;
+const K = 1024; // base da chave de um trecho a→b
 const R = 12, FAIXA = 2.6, VAGA = 7;
 
 const nos = [];
 for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) nos.push({ x: XS[i], z: ZS[j], viz: [], fila: [] });
-nos.push({ x: 40, z: -590, viz: [], fila: [] });
+nos.push({ x: 40, z: MZ - 140, viz: [], fila: [] });
 const liga = (a, b) => { nos[a].viz.push(b); nos[b].viz.push(a); };
 for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
   if (i < NX - 1) liga(j * NX + i, j * NX + i + 1);
@@ -16,26 +17,44 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
 liga((NZ - 1) * NX + XS.indexOf(40), TUNEL);
 export { nos as NOS };
 
-// 84 lotes comerciais: 7 quadras de largura por 3 de fundo, 4 por quadra
-export const LOTES = [];
-for (let r = 0; r < 3; r++) for (let c = 2; c <= 8; c++) for (let lz = 0; lz < 2; lz++) for (let lx = 0; lx < 2; lx++) {
-  LOTES.push({
-    id: LOTES.length, c, r, lx, lz, w: 30, d: 27,
-    x: XS[c] + 40 + (lx ? 15.5 : -15.5), z: ZS[r] - 40 + (lz ? -14 : 14), frente: lz ? Math.PI : 0,
-    // perto do centro há mais fregueses; perto do cais o terreno é mais calmo e barato
-    mov: +(0.7 + 0.14 * (r * 2 + lz) + 0.08 * (3 - Math.abs(c - 5))).toFixed(2),
-  });
-}
-for (const l of LOTES) l.preco = Math.round((5 + 14 * l.mov) * 10) * 100;
-
-// ponto de parada: trecho a→b e distância s, sempre com o lote à direita
-const paradaAv = (x, j, norte) => {
-  const c = Math.floor((x + 440) / 80);
-  return norte ? { a: j * NX + c + 1, b: j * NX + c, s: XS[c + 1] - x } : { a: j * NX + c, b: j * NX + c + 1, s: x - XS[c] };
-};
 export const CENTRO = { x: 0, z: -330 }; // quadra da bolsa e corretora
 export const BERCOS = [-160, 0, 160];
 export const FORNECEDOR = { x: 320, z: -156 };
+export const CASA = { x: 80, z: -184, porta: -198 }; // onde o jogador mora, de frente para a avenida de trás
+const sorte = (c, r, k = 0) => { const s = Math.sin(c * 127.1 + r * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+const PRACAS = ['6,2', '12,5', '4,5', '9,6', '15,3', '2,2', '16,7'];
+// o que há em cada quadra: com = 4 lotes; misto = 2 lotes e 2 torres; torres; casas; praca; e as especiais
+export function quadra(c, r) {
+  if (c === 9 && r === 3) return 'bolsa';
+  if (c === 13 && r === 1) return 'forn';
+  if (c === 10 && r === 1) return 'casa';
+  if (PRACAS.includes(c + ',' + r)) return 'praca';
+  const h = sorte(c, r);
+  if (c < 1 || c > 17 || r > 8) return h < 0.14 ? 'torres' : 'casas';
+  if (Math.abs(c - 9) <= 3 && r >= 2 && r <= 5) return h < 0.62 ? 'misto' : 'torres';
+  return h < 0.46 ? 'com' : h < 0.72 ? 'misto' : h < 0.84 ? 'casas' : 'torres';
+}
+export const LOTES = [];
+for (let r = 0; r < NZ - 1; r++) for (let c = 0; c < NX - 1; c++) {
+  const q = quadra(c, r), lado = sorte(c, r, 1) < 0.5 ? 0 : 1;
+  if (q !== 'com' && q !== 'misto' && q !== 'casa') continue;
+  for (let lz = 0; lz < 2; lz++) for (let lx = 0; lx < 2; lx++) {
+    if ((q === 'misto' && lz !== lado) || (q === 'casa' && lz)) continue;
+    LOTES.push({
+      id: LOTES.length, c, r, lx, lz, w: 30, d: 27,
+      x: XS[c] + 40 + (lx ? 15.5 : -15.5), z: ZS[r] - 40 + (lz ? -14 : 14), frente: lz ? Math.PI : 0,
+      // perto do centro há mais fregueses; longe dele o ponto é mais calmo e barato
+      mov: +(0.7 + 0.85 * Math.exp(-(((c - 9) / 6) ** 2) - ((r + lz * 0.5 - 3.5) / 3.2) ** 2) + sorte(c, r, 2 + lx + 2 * lz) * 0.12).toFixed(2),
+    });
+  }
+}
+for (const l of LOTES) { l.preco = Math.round((5 + 14 * l.mov) * 10) * 100; l.aluguel = Math.round(l.preco * 0.0012) * 10; }
+
+// ponto de parada: trecho a→b e distância s, sempre com o lote à direita
+const paradaAv = (x, j, norte) => {
+  const c = Math.floor((x + MX) / 80);
+  return norte ? { a: j * NX + c + 1, b: j * NX + c, s: XS[c + 1] - x } : { a: j * NX + c, b: j * NX + c + 1, s: x - XS[c] };
+};
 export function parada(local, vaga = 0) {
   const [t, n] = local.split(':');
   let p;
@@ -59,9 +78,10 @@ export function rota(a, b, dest) { // busca em largura, sem meia-volta fora do t
     for (const [p, n] of onda) for (const v of nos[n].viz) {
       if (v === p && nos[n].viz.length > 1) continue;
       const k = n * K + v;
+      // o destino pode ser o próprio trecho, para trás: aí é preciso dar a volta na quadra
+      if (k === alvo) { const r = [v]; for (let q = p * K + n; vis.get(q) !== null; q = vis.get(q)) r.unshift(q % K); return r; }
       if (vis.has(k)) continue;
       vis.set(k, p * K + n);
-      if (k === alvo) { const r = []; for (let q = k; q !== null && vis.get(q) !== null; q = vis.get(q)) r.unshift(q % K); return r; }
       prox.push([n, v]);
     }
     onda = prox;
@@ -70,7 +90,7 @@ export function rota(a, b, dest) { // busca em largura, sem meia-volta fora do t
 }
 
 export class Malha {
-  constructor(rnd = Math.random) { this.vs = []; this.rnd = rnd; for (const n of nos) n.fila.length = 0; }
+  constructor(rnd = Math.random) { this.vs = []; this.obst = []; this.rnd = rnd; for (const n of nos) n.fila.length = 0; }
 
   cria(p, comp = 4.5, vmax = 12) {
     const v = { a: p.a, b: p.b, s: p.s, vel: 0, lat: FAIXA, comp, vmax: vmax * (0.85 + this.rnd() * 0.3), rota: [], dest: null, curva: null, espera: 0, parado: false };
@@ -122,11 +142,20 @@ export class Malha {
           if (fim < 24 && !no.fila.includes(v)) no.fila.push(v);
           // cruzamento por ordem de chegada; quem vem da mesma rua passa junto
           const i = no.fila.indexOf(v);
-          const vez = i >= 0 && no.fila.slice(0, i).every(o => o.a === v.a);
+          // a vez é da rua do primeiro da fila, não do carro: quem saiu de uma vaga à frente dele também passa
+          const vez = i >= 0 && no.fila[0].a === v.a && no.fila.every(o => !o.curva || o.a === v.a);
           const cabe = folga(v.b * K + v.rota[0], -20, v) + 20 > R + v.comp;
           if (!vez || !cabe) livre = Math.min(livre, fim + 1.5);
           if (vez && !cabe && v.vel < 0.3 && (v.espera += dt) > 6) { no.fila.splice(i, 1); no.fila.push(v); v.espera = 0; }
         }
+      }
+      // o jogador, a pé ou de carro, na frente do veículo; depois de 15 s parado, contorna
+      for (const o of this.obst) {
+        const [x, z, g] = this.pose(v), dx = o.x - x, dz = o.z - z;
+        if (dx * dx + dz * dz > 900) continue;
+        const f = dx * Math.cos(g) - dz * Math.sin(g), l = Math.abs(dx * Math.sin(g) + dz * Math.cos(g));
+        if (f > 0 && l < 1.3 + o.r && (v.preso || 0) < 15) livre = Math.min(livre, Math.max(0, f - v.comp / 2 - o.r));
+        v.preso = f > 0 && l < 1.3 + o.r ? (v.preso || 0) + (v.vel < 0.3 ? dt : 0) : 0;
       }
       const curvaFechada = v.curva && v.curva.dobra, alvo = Math.min(curvaFechada ? 6 : v.vmax, Math.sqrt(2 * 3.2 * Math.max(0, livre - 2.5)));
       v.vel = Math.max(0, v.vel + Math.max(-7 * dt, Math.min(2.6 * dt, alvo - v.vel)));

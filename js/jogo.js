@@ -1,21 +1,23 @@
 // Junta tudo: carregamento, câmera, toque, laço do jogo
 import * as T from './vendor/three.module.min.js';
-import { Jogo, le } from './economia.js';
-import { LOTES, CENTRO, FORNECEDOR } from './malha.js';
+import { Jogo, le, herda, reais } from './economia.js';
+import { LOTES, CENTRO, FORNECEDOR, MX, MZ } from './malha.js';
 import { Ceu, U, sombraSuave } from './ceu.js';
 import { Agua } from './agua.js';
 import { Efeitos } from './efeitos.js';
 import { monta, altura } from './cidade.js';
 import { Predios } from './predios.js';
 import { Veiculos } from './veiculos.js';
+import { Rua } from './rua.js';
+import { carregaGente } from './pessoa.js';
 import { UI } from './ui.js';
 
-const $ = id => document.getElementById(id), CHAVE = 'imperio-v1', par = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id), CHAVE = 'imperio-v2', par = new URLSearchParams(location.search);
 const guarda = { le: k => { try { return localStorage.getItem(k); } catch { return null; } }, poe: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sem armazenamento: joga sem salvar */ } } };
 const QUAL = {
-  alta: { nuvem: 768, faixas: 40, sombra: 4096, nS: 16, reflexo: 0.6, msaa: 4, ao: 14, vol: 22, movimento: 1, bloom: 1, folhas: 64, arvores: 5000, perto: 800, gente: 110, escala: 1.5 },
-  media: { nuvem: 512, faixas: 40, sombra: 2048, nS: 10, reflexo: 0.4, msaa: 2, ao: 8, vol: 12, movimento: 1, bloom: 1, folhas: 44, arvores: 2600, perto: 450, gente: 70, escala: 1.25 },
-  baixa: { nuvem: 256, faixas: 24, sombra: 1024, nS: 6, reflexo: 0, msaa: 0, ao: 5, vol: 0, movimento: 0, bloom: 0, folhas: 26, arvores: 1000, perto: 220, gente: 30, escala: 1 },
+  alta: { nuvem: 768, faixas: 40, sombra: 4096, nS: 16, reflexo: 0.6, msaa: 4, ao: 14, vol: 22, movimento: 1, bloom: 1, folhas: 64, arvores: 5000, gente: 110, escala: 1.5 },
+  media: { nuvem: 512, faixas: 40, sombra: 2048, nS: 10, reflexo: 0.4, msaa: 2, ao: 8, vol: 12, movimento: 1, bloom: 1, folhas: 44, arvores: 2600, gente: 70, escala: 1.25 },
+  baixa: { nuvem: 256, faixas: 24, sombra: 1024, nS: 6, reflexo: 0, msaa: 0, ao: 5, vol: 0, movimento: 0, bloom: 0, folhas: 26, arvores: 1000, gente: 30, escala: 1 },
 };
 const nomeQ = [par.get('q'), guarda.le('imperio-q')].find(k => QUAL[k]) || (matchMedia('(pointer:coarse)').matches ? 'media' : 'alta'), q = QUAL[nomeQ];
 sombraSuave.n = q.nS;
@@ -25,32 +27,39 @@ function progresso(v, t) { $('cargaB').style.transform = `scaleX(${v})`; if (t) 
 async function inicia() {
   const R = new T.WebGLRenderer({ canvas: $('tela'), antialias: false, powerPreference: 'high-performance' });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.NoToneMapping; R.setClearColor(0, 0); R.info.autoReset = false;
-  let feito = 0; const nomes = ['asfalto', 'asfalto_n', 'capim', 'terra', 'reboco', 'folhas', 'onda_n', 'ruido', 'mata'], total = nomes.length + 5, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
+  let feito = 0; const nomes = ['asfalto', 'asfalto_n', 'capim', 'terra', 'reboco', 'folhas', 'onda_n', 'ruido', 'mata'], total = nomes.length + 6, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
   const cena = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 3, 9000), ceu = new Ceu(R, cena, q);
   const L = new T.TextureLoader();
-  const [modelos] = await Promise.all([
+  const [modelos, pessoas] = await Promise.all([
     Promise.all(['sedan', 'suv', 'pickup', 'van'].map(async n => { const r = await fetch(`data/carro_${n}_lod.json`); if (!r.ok) throw new Error(`carro ${n}: ${r.status}`); return anda(await r.json()); })),
-    ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
+    carregaGente(R, nomeQ !== 'alta').then(anda), ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
     ...nomes.map(async n => { const t = anda(await L.loadAsync(`tex/${n}.webp`)); t.wrapS = t.wrapT = n === 'folhas' ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/_n$|ruido/.test(n)) t.colorSpace = T.SRGBColorSpace; tex[n] = t; }),
   ]);
   U.uRuido.value = tex.ruido;
   await progresso(0.75, 'Levantando a cidade');
-  const jogo = new Jogo(le(guarda.le(CHAVE))), cidade = monta(cena, tex, q), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), ef = new Efeitos(R, q);
-  agua.esconde.push(veic.gente, veic.farol, ...veic.tipos, cidade.pocas, predios.marca);
+  const salvo = le(guarda.le(CHAVE)), antigo = salvo || guarda.le('imperio-herdado') ? 0 : herda(guarda.le('imperio-v1')), jogo = new Jogo(salvo);
+  if (antigo) { jogo.e.caixa += antigo; guarda.poe('imperio-herdado', '1'); jogo.avisa(`A cidade é outra. Seu jogo anterior virou ${reais(antigo)} em caixa`, 'bom'); }
+  await progresso(0.8, 'Chamando os moradores');
+  const cidade = monta(cena, tex, q), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q);
+  agua.esconde.push(...rua.povo.malhas, veic.farol, ...veic.tipos, ...veic.longe, cidade.pocas, predios.marca);
   predios.atualiza(jogo);
 
-  // câmera: alvo suavizado
+  // câmera do mapa: alvo suavizado. Na rua quem manda é rua.js
+  let mapa = false;
   const A = { x: 10, z: -78, d: innerWidth < 760 ? 330 : 270, g: 0.42, i: 0.36 }, C = { ...A }, foco = new T.Vector3();
-  const limita = () => { A.x = Math.min(500, Math.max(-500, A.x)); A.z = Math.min(60, Math.max(-580, A.z)); A.d = Math.min(900, Math.max(28, A.d)); A.i = Math.min(1.35, Math.max(0.07, A.i)); };
+  const limita = () => { A.x = Math.min(MX + 40, Math.max(-MX - 40, A.x)); A.z = Math.min(60, Math.max(MZ - 120, A.z)); A.d = Math.min(1500, Math.max(28, A.d)); A.i = Math.min(1.35, Math.max(0.07, A.i)); };
   const poeCam = dt => {
+    if (!mapa) { const g = rua.cam.g, u = rua.dirige ? 45 : 34; rua.camera(cam, dt, ef.novo); foco.set(rua.p.x - Math.sin(g) * u, 0, rua.p.z - Math.cos(g) * u); return; }
     limita(); const k = 1 - Math.exp(-dt * 9); for (const c in A) C[c] += (A[c] - C[c]) * k;
     foco.set(C.x, altura(C.x, C.z) > 0 ? altura(C.x, C.z) : 0, C.z);
     cam.position.set(C.x + Math.sin(C.g) * Math.cos(C.i) * C.d, foco.y + Math.sin(C.i) * C.d + 2, C.z + Math.cos(C.g) * Math.cos(C.i) * C.d);
     cam.position.y = Math.max(cam.position.y, altura(cam.position.x, cam.position.z) + 4); cam.lookAt(foco.x, foco.y + 3, foco.z); cam.updateMatrixWorld();
   };
   let escala = Math.min(devicePixelRatio, q.escala);
+  const lente = () => { cam.aspect = innerWidth / innerHeight; cam.fov = mapa ? 36 : cam.aspect < 1 ? 66 : 54; cam.near = mapa ? 3 : 0.25; cam.updateProjectionMatrix(); };
+  const verMapa = v => { mapa = v; tec.clear(); if (v) Object.assign(A, { x: rua.p.x, z: rua.p.z, d: Math.max(150, A.d) }), Object.assign(C, A); lente(); ef.novo = true; document.body.classList.toggle('mapa', v); $('mapa').textContent = v ? 'Voltar à rua' : 'Ver a cidade'; };
   const tamanho = () => {
-    R.setPixelRatio(escala); R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+    R.setPixelRatio(escala); R.setSize(innerWidth, innerHeight, false); lente();
     const v = R.getDrawingBufferSize(new T.Vector2()); ef.tamanho(v.x, v.y); agua.tamanho(v.x, v.y);
   };
   addEventListener('resize', tamanho); tamanho();
@@ -67,31 +76,42 @@ async function inicia() {
   const salva = () => { if (!apagando) guarda.poe(CHAVE, jogo.salva()); }; let apagando = false;
   const ui = new UI(jogo, {
     q: nomeQ, seleciona: id => {
-      predios.destaca(id); const l = LOTES[id];
+      predios.destaca(mapa ? id : null); const l = LOTES[id];
       // no celular o painel cobre a metade de baixo: leva o lote para a parte livre da tela
-      if (l && innerWidth < 760) { A.x = l.x + Math.sin(A.g) * A.d * 0.25; A.z = l.z + Math.cos(A.g) * A.d * 0.25; }
+      if (l && mapa && innerWidth < 760) { A.x = l.x + Math.sin(A.g) * A.d * 0.25; A.z = l.z + Math.cos(A.g) * A.d * 0.25; }
     }, mudou: () => { predios.atualiza(jogo); salva(); },
-    qualidade: k => { guarda.poe('imperio-q', k); salva(); location.search = ''; if (!location.search) location.reload(); }, novo: () => { apagando = true; guarda.poe(CHAVE, null); location.reload(); },
+    qualidade: k => { guarda.poe('imperio-q', k); salva(); location.search = ''; if (!location.search) location.reload(); }, dorme: () => dorme(), rua, npes: pessoas.length, onde: (x, z) => { if (!mapa) verMapa(true); A.x = x; A.z = z; A.d = 170; }, novo: () => { apagando = true; guarda.poe(CHAVE, null); location.reload(); },
   });
 
+  const dorme = () => { $('sono').hidden = false; ui.abre(null); setTimeout(() => { jogo.dorme(); ef.novo = true; predios.atualiza(jogo); ui.pinta(true); salva(); setTimeout(() => $('sono').hidden = true, 300); }, 350); };
+  const age = () => { const a = !mapa && rua.acao(); if (!a) return; const [, t, v] = a; if (t === 'carro') { rua.entra(); ui.abre(null); } else if (t === 'sai') rua.sai(); else if (t === 'dorme') dorme(); else if (t === 'aba') ui.abre(ui.aba === v ? null : v); else ui.abre(null, ui.lote === v ? null : v); };
+  $('acao').onclick = age; $('mapa').onclick = () => verMapa(!mapa);
+
   // toque e mouse
-  const tela = $('tela'), dedos = new Map(); let andou = 0, gira = false, beliscao = 0;
+  const tela = $('tela'), dedos = new Map(), manche = { id: null, x: 0, y: 0 }; let andou = 0, gira = false, beliscao = 0;
   tela.addEventListener('contextmenu', e => e.preventDefault());
-  tela.addEventListener('pointerdown', e => { tela.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 1) { andou = 0; gira = e.button === 2 || e.shiftKey; } else andou = 99; beliscao = 0; tela.classList.add('arrasta'); });
+  tela.addEventListener('pointerdown', e => {
+    tela.setPointerCapture(e.pointerId); if (document.activeElement !== document.body) document.activeElement.blur();
+    // na rua, com o dedo, o lado esquerdo vira manche e o direito gira a câmera
+    if (!mapa && e.pointerType === 'touch' && manche.id === null && e.clientX < innerWidth * 0.45) { Object.assign(manche, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); const m = $('manche'); m.hidden = false; m.style.translate = `${e.clientX}px ${e.clientY}px`; m.firstElementChild.style.translate = '0 0'; return; }
+     dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 1) { andou = 0; gira = e.button === 2 || e.shiftKey; } else andou = 99; beliscao = 0; tela.classList.add('arrasta'); });
   tela.addEventListener('pointermove', e => {
-    const p = dedos.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; andou += Math.abs(dx) + Math.abs(dy); p[0] = e.clientX; p[1] = e.clientY; if (andou < 6) return;
+    if (e.pointerId === manche.id) { let x = (e.clientX - manche.ox) / 52, y = (e.clientY - manche.oy) / 52; const l = Math.max(1, Math.hypot(x, y)); manche.x = x / l; manche.y = y / l; $('manche').firstElementChild.style.translate = `${manche.x * 36}px ${manche.y * 36}px`; return; }
+    const p = dedos.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; andou += Math.abs(dx) + Math.abs(dy); p[0] = e.clientX; p[1] = e.clientY; if (!mapa) { if (dedos.size === 1) { rua.cam.g -= dx * 0.0052; rua.cam.i += dy * 0.0038; rua.mexeu = 0; } return; } if (andou < 6) return;
     if (dedos.size === 2) { const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (beliscao) A.d *= beliscao / d; beliscao = d; A.g -= dx * 0.0025; A.i += dy * 0.002; }
     else if (gira) { A.g -= dx * 0.005; A.i += dy * 0.004; }
     else { const k = C.d * 0.0011 * 900 / innerHeight, f = k / Math.max(0.35, Math.sin(C.i)), s = Math.sin(C.g), c = Math.cos(C.g); A.x -= dx * k * c + dy * f * s; A.z -= -dx * k * s + dy * f * c; }
   });
-  const solta = e => { if (!dedos.delete(e.pointerId)) return; beliscao = 0; if (!dedos.size) { tela.classList.remove('arrasta'); if (e.type === 'pointerup' && andou < 6 && !gira) { const l = loteEm(e.clientX, e.clientY); typeof l === 'string' ? ui.abre(l) : ui.abre(null, l === ui.lote ? null : l); } } };
+  const solta = e => { if (e.pointerId === manche.id) { Object.assign(manche, { id: null, x: 0, y: 0 }); $('manche').hidden = true; return; } if (!dedos.delete(e.pointerId)) return; beliscao = 0; if (!dedos.size) { tela.classList.remove('arrasta'); if (e.type === 'pointerup' && andou < 6 && !gira && mapa) { const l = loteEm(e.clientX, e.clientY); typeof l === 'string' ? ui.abre(l) : ui.abre(null, l === ui.lote ? null : l); } } };
   tela.addEventListener('pointerup', solta); tela.addEventListener('pointercancel', solta);
-  tela.addEventListener('wheel', e => { e.preventDefault(); A.d *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0014); }, { passive: false });
+  tela.addEventListener('wheel', e => { e.preventDefault(); (mapa ? A : rua.cam).d *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0014); }, { passive: false });
   const tec = new Set(), livre = e => !/SELECT|INPUT/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey;
-  addEventListener('keydown', e => { if (!livre(e)) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); ui.velocidade(ui.vel ? 0 : 1); } else if (e.code === 'Escape') ui.abre(null); else tec.add(e.code); });
+  addEventListener('keydown', e => { if (!livre(e)) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); ui.velocidade(ui.vel ? 0 : 1); } else if (e.code === 'Escape') ui.abre(null); else if (e.code === 'KeyM' && !e.repeat) verMapa(!mapa); else if ((e.code === 'KeyE' || e.code === 'KeyF') && !mapa) { if (!e.repeat) age(); } else tec.add(e.code); });
   addEventListener('keyup', e => tec.delete(e.code)); addEventListener('blur', () => tec.clear());
   const teclado = dt => {
-    const e = (a, b) => (tec.has(a) || tec.has(b) ? 1 : 0), v = C.d * dt * 0.8, x = e('KeyD', 'ArrowRight') - e('KeyA', 'ArrowLeft'), y = e('KeyS', 'ArrowDown') - e('KeyW', 'ArrowUp'), s = Math.sin(C.g), c = Math.cos(C.g);
+    const e = (a, b) => (tec.has(a) || tec.has(b) ? 1 : 0);
+    if (!mapa) { rua.passo(dt, e('KeyD', 'ArrowRight') - e('KeyA', 'ArrowLeft') + manche.x, e('KeyW', 'ArrowUp') - e('KeyS', 'ArrowDown') - manche.y, tec.has('ShiftLeft') || tec.has('ShiftRight') || Math.hypot(manche.x, manche.y) > 0.92); return; }
+    const v = C.d * dt * 0.8, x = e('KeyD', 'ArrowRight') - e('KeyA', 'ArrowLeft'), y = e('KeyS', 'ArrowDown') - e('KeyW', 'ArrowUp'), s = Math.sin(C.g), c = Math.cos(C.g);
     A.x += (x * c + y * s) * v; A.z += (-x * s + y * c) * v; A.g += (e('KeyE') - e('KeyQ')) * dt * 1.4; A.i += (e('KeyR') - e('KeyF')) * dt * 0.8;
   };
 
@@ -100,16 +120,17 @@ async function inicia() {
   const proj = new T.Vector3();
   const desenha = dt => {
     t += dt; U.uT.value = t; poeCam(dt);
-    ceu.hora(horaFixa ?? jogo.hora); const r = Math.min(520, Math.max(70, C.d * 0.95)); ceu.segue(foco, Math.pow(1.25, Math.ceil(Math.log(r) / Math.log(1.25))));
-    ceu.nuvens(false); veic.atualiza(jogo, t, dt * Math.max(ui.vel, ui.vel ? 1 : 0)); R.info.reset();
+    ceu.hora(horaFixa ?? jogo.hora); const r = mapa ? Math.min(520, Math.max(70, C.d * 0.95)) : 62; ceu.segue(foco, Math.pow(1.25, Math.ceil(Math.log(r) / Math.log(1.25))));
+    cidade.atualiza(cam); predios.perto(cam); ceu.nuvens(false); veic.meuCarro(jogo.e.carro, [0, 2, 3, 1][jogo.e.carro.m]); veic.atualiza(jogo, t, dt * Math.max(ui.vel, ui.vel ? 1 : 0), mapa ? foco : rua.p, mapa ? Math.max(260, C.d * 1.5) : 420, rua.dirige ? jogo.e.carro : null, cam); R.info.reset();
     R.shadowMap.needsUpdate = true; R.shadowMap.autoUpdate = true;
-    agua.reflete(R, cena, cam); ef.pinta(cena, cam, ceu, dt);
-    ui.etiquetas((l, y = 17) => { proj.set(l.x, y, l.z).project(cam); return proj.z < 1 && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1 && C.d < 520 ? [(proj.x + 1) / 2 * innerWidth, (1 - proj.y) / 2 * innerHeight] : null; });
+    if (mapa || rua.p.z > -200) agua.reflete(R, cena, cam); ef.pinta(cena, cam, ceu, dt);
+    ui.etiquetas((l, y = 17) => { proj.set(l.x, y, l.z).project(cam); return mapa && proj.z < 1 && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1 && C.d < 520 ? [(proj.x + 1) / 2 * innerWidth, (1 - proj.y) / 2 * innerHeight] : null; });
   };
   const quadro = ms => {
     requestAnimationFrame(quadro); const bruto = (ms - ant) / 1000; ant = ms; if (document.hidden || bruto <= 0) return; const dt = Math.min(0.1, bruto);
-    teclado(dt); if (ui.vel) jogo.tick(dt * ui.vel); desenha(dt);
-    if ((tUI += dt) > 0.25) { tUI = 0; predios.atualiza(jogo); ui.pinta(); }
+    teclado(dt); rua.gente(ui.vel ? dt : 0, mapa ? foco : rua.p, cam, true); if (ui.vel) jogo.tick(dt * ui.vel); desenha(dt);
+    if ((tUI += dt) > 0.25) { tUI = 0; predios.atualiza(jogo); ui.pinta(); const a = !mapa && rua.acao(), b = $('acao'); b.hidden = !a; if (a && b.lastElementChild.textContent !== a[0]) b.lastElementChild.textContent = a[0]; }
+    ui.minimapa(!mapa, rua);
     if ((tSalva += dt) > 10) { tSalva = 0; salva(); }
     // mantém a fluidez baixando a resolução quando o aparelho não acompanha
     media += (dt - media) * 0.04; if (!par.has('fixo') && t > 4 && media > 1 / 32 && (lento += dt) > 2.5 && escala > 0.6) { escala = Math.max(0.6, escala * 0.84); tamanho(); lento = 0; media = 1 / 45; } else if (media < 1 / 40) lento = 0;
@@ -120,7 +141,7 @@ async function inicia() {
   await progresso(0.88, 'Acendendo o céu');
   ceu.hora(horaFixa ?? jogo.hora); ceu.nuvens(true); ceu.hEnv = null; Object.assign(C, A); desenha(0.016); ceu.hEnv = null;
   await progresso(1); $('hud').hidden = false; ui.pinta(true); $('carga').style.opacity = 0; setTimeout(() => $('carga').remove(), 500);
-  if (par.has('teste')) window.J = { jogo, A, C, R, ceu, ui, predios, desenha, cam, hora: h => { horaFixa = h; ceu.hora(h); ceu.nuvens(true); ceu.hEnv = null; ceu.hora(h); }, pronto: true };
+  if (par.has('teste')) window.J = { jogo, rua, cena, cidade, veic, ef, verMapa, age, passa: (n, x = 0, z = 0, k) => { for (let i = 0; i < n; i++) { rua.passo(0.033, x, z, k); rua.gente(0.033, rua.p, cam, true); } }, A, C, R, ceu, ui, predios, desenha, cam, hora: h => { horaFixa = h; ceu.hora(h); ceu.nuvens(true); ceu.hEnv = null; ceu.hora(h); }, pronto: true };
   if (!par.has('parado')) requestAnimationFrame(ms => { ant = ms; requestAnimationFrame(quadro); });
 }
 inicia().catch(e => { console.error(e); $('cargaT').textContent = 'Não foi possível abrir o jogo. Verifique a conexão e se o navegador tem WebGL 2 ligado, depois recarregue a página.'; });
