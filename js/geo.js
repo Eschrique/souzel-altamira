@@ -71,7 +71,7 @@ export function pecas() {
  vS=dot(modelMatrix[3].xyz,vec3(.13,0.,.37));
 #endif`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying float vM;varying vec2 vU;varying float vS;varying float vI;uniform sampler2D uRuido;float gR,gE,gH;vec3 gL;
+varying float vM;varying vec2 vU;varying float vS;varying float vI;uniform sampler2D uRuido;float gR,gE,gH,gK;vec3 gL;
 ${MATERIAL}
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float faixa(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x));}
@@ -83,7 +83,7 @@ vec3 sala(vec2 p,vec2 t,float fundo,vec3 d,float h,out float cr){vec3 q=vec3((d.
  if(k==q.z){float m=floor(a.x/.85),e=.5+1.4*h21(vec2(m,floor(h*91.)));c=mix(c,vec3(.16,.12,.10)+.18*vec3(h21(vec2(m,h)),h21(vec2(h,m)),.3),step(a.y,e)*step(.3,h21(vec2(m*3.,h*7.))));}
  return c*exp(-k*.13);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
- gR=.75;gE=0.;gH=0.;gL=vec3(0.);gM=vec2(0.);{
+ gR=.75;gE=0.;gK=0.;gH=0.;gL=vec3(0.);gM=vec2(0.);{
  vec2 w=fwidth(vU)+1e-4;float px=max(w.x,w.y);vec3 rd=texture2D(uRuido,vU*.041+vS).rgb,rf=texture2D(uRuido,vU*.31+vS*.7).rgb;float suj=rd.r*.65+rf.g*.35;
  if(vM<.5){diffuseColor.rgb*=.88+.2*suj;gR=.55;}
  else if(vM<1.5){float f=fract(vU.x*3.2),s=1.-smoothstep(.1,.5,w.x*3.2);gH=smoothstep(.0,.22,f)*smoothstep(.62,.4,f)*.035*s;diffuseColor.rgb*=mix(.93,.80+.24*smoothstep(.0,.3,f)*smoothstep(.7,.4,f),s)*(.78+.36*suj);float fr=smoothstep(.62,.8,rd.b*.7+rf.r*.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.09,.045),fr*.55);gR=.42+.35*fr;}
@@ -98,28 +98,28 @@ vec3 sala(vec2 p,vec2 t,float fundo,vec3 d,float h,out float cr){vec3 q=vec3((d.
   // vão, esquadria, vidro e a sala lá dentro
   vec3 vao=diffuseColor.rgb*mix(.42,.8,step(f2.y,ab.y));vec2 g=(f2-ab.xy)/(ab.zw-ab.xy);float div=cort?1.:ft?4.:2.,ga=a.x/(ab.z-ab.x),mt=(1.-faixa(fract(g.x*div),.03*div*(cort?.6:1.),1.-.03*div*(cort?.6:1.),ga*div))+(1.-faixa(g.y,.035,.965,a.y/(ab.w-ab.y)));mt=clamp(mt,0.,1.)*(1.-longe);
   float cr;vec3 it=sala(clamp((f2-vec2(0.,.03))*cel,vec2(.01),cel-.01),cel,4.2,d,h,cr);it=mix(it,mix(vec3(.62,.58,.50),vec3(.35,.38,.42),step(.8,h)),pers);
-  float ac=step(cort?.62:.56,h21(id*1.7+3.1+floor(vS*5.)));vec3 lz=mix(vec3(1.,.66,.34),vec3(.78,.89,1.),step(.78,h));
+  float ac=step(cort?.80:.62,h21(id*1.7+3.1+floor(vS*5.)));vec3 lz=mix(vec3(1.,.66,.34),vec3(.78,.89,1.),step(.78,h));
   vec3 vid=mix(it*.30,vec3(.05,.06,.065),longe),cx=cort?vec3(.20,.21,.22):h21(vec2(floor(vS*9.),2.))>.5?vec3(.62,.61,.58):vec3(.12,.11,.10);
   vec3 dentro=mix(vid,cx,mt);diffuseColor.rgb=mix(mix(diffuseColor.rgb,vao,j*(1.-longe)),dentro,mix(v,(ab.z-ab.x)*(ab.w-ab.y),longe));
-  float vi=mix(v*(1.-mt),(ab.z-ab.x)*(ab.w-ab.y),longe);gR=mix(rp,cort?.05:.09+.5*pers,vi);gL=mix(it,vec3(.42),longe)*lz*mix(ac,.42,longe)*vi*uNoite*(.22+.25*h);}
+  float vi=mix(v*(1.-mt),(ab.z-ab.x)*(ab.w-ab.y),longe);gR=mix(rp,cort?.05:.09+.5*pers,vi);if(cort){gK=.8*vi*(1.-.5*pers);diffuseColor.rgb=mix(diffuseColor.rgb,vColor*1.5+vec3(.10,.13,.14)+.05*(h-.5),.72*vi);}gL=mix(it,vec3(.42),longe)*lz*mix(ac,.42,longe)*vi*uNoite*(.22+.25*h);}
  else if(vM<4.5){ // vitrine: loja falsa com prateleiras no fundo
   vec2 cel=vec2(2.6,3.4),f=fract(vU/cel);float mold=1.-faixa(f.x,.025,.975,w.x/2.6)*faixa(f.y,.02,.93,w.y/3.4);vec3 d=olha(vMundo);float lg=7.8,cr;vec2 p=vec2(mod(vU.x,lg),clamp(vU.y,.02,3.35));float id=h21(vec2(floor(vU.x/lg),floor(vS*5.)));vec3 it=sala(p,vec2(lg,3.4),5.5,d,id,cr);
   vec3 a=vec3(p,0.)+d*cr;if(a.z>5.4||a.x<.05||a.x>lg-.05){float u=a.z>5.4?a.x:a.z,pt=floor(a.y/.42),cx=floor(u/.26),hh=h21(vec2(cx,pt)+floor(id*40.));vec3 pr=mix(vec3(.55,.20,.10),mix(vec3(.14,.30,.44),vec3(.66,.56,.34),step(.5,hh)),step(.33,hh));it=mix(it,pr*exp(-cr*.08),step(fract(a.y/.42),.35+.45*hh)*step(.08,fract(u/.26))*step(a.y,2.2)*step(.25,a.y)*(1.-smoothstep(.1,.4,px)));}
   diffuseColor.rgb=mix(it*.45,vec3(.20),mold);gR=mix(.05,.4,mold);gL=it*vec3(1.,.84,.62)*(1.-mold)*(.10+1.1*uNoite);}
  else if(vM<5.5){diffuseColor.rgb*=foto(vU/2.5+vS,3.,1.,gR)*(.7+.5*suj);}
  else if(vM<6.5){vec2 q=vU/3.,f=abs(fract(q)-.5);float ju=smoothstep(.5-.008-px/3.,.5-.004,max(f.x,f.y))*(1.-smoothstep(.15,.5,px));diffuseColor.rgb*=foto(vU/2.6+vS,2.,1.,gR)*(.80+.36*suj)*(1.-.4*ju);}
- else if(vM<7.5){gL=diffuseColor.rgb*(.04+5.*uNoite);gR=.3;}
+ else if(vM<7.5){gL=diffuseColor.rgb*(.04+2.4*uNoite);gR=.3;}
  else if(vM<8.5){diffuseColor.rgb*=foto(vU/1.94+vS,4.,1.2,gR)*(.74+.42*suj);float fr=smoothstep(.62,.86,rd.r*.6+rf.b*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.08,.05),fr*.5);gR=mix(gR,.85,fr);}
  else if(vM<9.5){diffuseColor.rgb*=foto(vU+vS,1.,1.,gR)*(.80+.34*suj);}
  else if(vM<11.5){diffuseColor.rgb*=foto(vU/1.6+vS,6.,1.,gR);}
  else if(vM<14.5){diffuseColor.rgb*=foto(vU/2.+vS,5.,1.2,gR)*(.74+.42*suj);float fr=smoothstep(.62,.85,rd.b*.7+rf.r*.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.09,.05),fr*.35);}
  else{vec2 q=vU/.6,f=abs(fract(q)-.5);float s=1.-smoothstep(.06,.4,px/.6),ju=smoothstep(.5-.012-px/.6,.5-.006,max(f.x,f.y))*s;diffuseColor.rgb*=(.90+.12*mix(.5,h21(floor(q)),s)+.06*suj)*(1.-.35*ju);gR=.16+.5*ju+.12*rf.r;}
  // dentro das lojas, a luz do teto soma ao que vem da rua
- gL+=diffuseColor.rgb*vec3(1.,.93,.82)*vI*(.20+.17*uNoite);
+ gL+=diffuseColor.rgb*vec3(1.,.93,.82)*vI*(.40+.02*uNoite);
  // luz dos postes nas fachadas: some com a altura e fica mais forte perto de cada poste
  gL+=diffuseColor.rgb*vec3(1.,.66,.34)*uNoite*(1.-vI)*.13*exp(-max(vMundo.y-2.,0.)*.16)*(.55+.45*cos(vMundo.x*.157)*cos(vMundo.z*.157));
  }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gK;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
  {vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);vec3 g=sign(det)*(dFdx(gH)*r1+dFdy(gH)*r2);normal=normalize(abs(det)*normal-g);normal=dobra(normal,-vViewPosition,vU,gM);}`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=gL;');

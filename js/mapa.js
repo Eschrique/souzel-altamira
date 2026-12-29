@@ -44,7 +44,7 @@ export function altura(x, z) {
   if (D <= 0) return base;
   // a serra ao norte, com um corte para a estrada do túnel
   let h = suave(8, 420, D) * (fbm(x * 0.0042, z * 0.0042) * 190 - 22) + suave(500, 2400, D) * fbm(x * 0.0011 + 4, z * 0.0011) * 560 + suave(4, 60, D) * fbm(x * 0.03, z * 0.03) * 5;
-  h *= suave(10, 190, t) * suave(620, 420, x) * (1 - 0.92 * suave(30, 8, Math.abs(x - 40)) * suave(MZ - 135, MZ - 115, z));
+  h *= suave(10, 190 + Math.max(0, D - 300) * 0.45, t) * suave(620, 420, x) * (1 - 0.92 * suave(30, 8, Math.abs(x - 40)) * suave(MZ - 135, MZ - 115, z));
   return base + Math.max(0, h);
 }
 // onde dá para pisar ou dirigir: tudo que é chão, menos água funda, morro alto e a boca do túnel

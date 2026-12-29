@@ -14,6 +14,7 @@ import { Rua } from './rua.js';
 import { carregaGente } from './pessoa.js';
 import { carregaArvores } from './arvores.js';
 import { carregaMateriais, carregaObjetos } from './materiais.js';
+import { carregaLoja } from './loja.js';
 import { UI } from './ui.js';
 
 const $ = id => document.getElementById(id), CHAVE = 'imperio-v2', par = new URLSearchParams(location.search);
@@ -34,9 +35,9 @@ async function inicia() {
   let feito = 0; const nomes = ['capim', 'terra', 'folhas', 'onda_n', 'ruido', 'mata', 'ramo', 'casca', 'casca_n', 'arvore_longe'], total = nomes.length + 9, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
   const cena = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 3, 9000), ceu = new Ceu(R, cena, q);
   const L = new T.TextureLoader();
-  const [modelos, pessoas, arvores, objetos] = await Promise.all([
+  const [modelos, pessoas, arvores, objetos, loja] = await Promise.all([
     Promise.all(['sedan', 'suv', 'pickup', 'van'].map(async n => { const r = await fetch(`data/carro_${n}_lod.json`); if (!r.ok) throw new Error(`carro ${n}: ${r.status}`); return anda(await r.json()); })),
-    carregaGente(R, nomeQ !== 'alta').then(anda), carregaArvores().then(anda), carregaObjetos().then(anda), carregaMateriais(R, nomeQ === 'alta' ? 1024 : 512).then(anda), ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
+    carregaGente(R, nomeQ !== 'alta').then(anda), carregaArvores().then(anda), carregaObjetos().then(anda), carregaLoja(nomeQ !== 'alta').then(anda), carregaMateriais(R, nomeQ === 'alta' ? 1024 : 512).then(anda), ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
     ...nomes.map(async n => { const t = anda(await L.loadAsync(`tex/${n}.webp`)); t.wrapS = t.wrapT = /folhas|ramo|arvore/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/_n$|ruido/.test(n)) t.colorSpace = T.SRGBColorSpace; tex[n] = t; }),
   ]);
   U.uRuido.value = tex.ruido;
@@ -44,7 +45,7 @@ async function inicia() {
   const salvo = le(guarda.le(CHAVE)), antigo = salvo || guarda.le('imperio-herdado') ? 0 : herda(guarda.le('imperio-v1')), jogo = new Jogo(salvo);
   if (antigo) { jogo.e.caixa += antigo; guarda.poe('imperio-herdado', '1'); jogo.avisa(`A cidade é outra. Seu jogo anterior virou ${reais(antigo)} em caixa`, 'bom'); }
   await progresso(0.8, 'Chamando os moradores');
-  const cidade = monta(cena, tex, q, arvores, objetos), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q);
+  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q);
   agua.esconde.push(...rua.povo.malhas, veic.farol, ...veic.tipos, ...veic.longe, cidade.pocas, predios.marca);
   predios.atualiza(jogo);
 

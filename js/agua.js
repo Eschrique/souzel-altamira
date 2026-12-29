@@ -31,10 +31,11 @@ export class Agua {
        ${q.reflexo ? 'vec4 pr=uMt*vec4(vMundo,1.);vec2 uv=pr.xy/pr.w+n*vec2(.16,.34)*min(1.,60./d+.25);vec4 rr=textureLod(uRef,clamp(uv,.002,.998),1.2+2.2*smoothstep(60.,700.,d));ref=mix(ref,rr.rgb,rr.a);' : ''}
        float fora=costa(p),cais=step(${CAIS[0]}.,p.x)*step(p.x,${CAIS[1]}.)*step(-2.,p.y)*step(p.y,60.),raso=exp(-max(fora,0.)*.03)*(1.-smoothstep(${CAIS[0] - 60}.,${CAIS[0] + 30}.,p.x)*smoothstep(${CAIS[1] + 70}.,${CAIS[1] - 20}.,p.x)*smoothstep(170.,30.,p.y)*step(-45.,p.y));
        float sn=sombraNuvem(vMundo);vec3 amb=textureLod(uLut,vec2(.5,.7),6.).rgb,luz=uLuzSol*max(uSol.y,0.)*sn*.32+amb;
-       vec3 corpo=mix(vec3(.010,.075,.095),vec3(.10,.33,.31),raso)*luz*1.15;corpo+=vec3(.01,.05,.045)*uLuzSol*sn*max(0.,n.x*uSol.x+n.y*uSol.z)*.9;
+       float doce=smoothstep(-740.,-840.,p.x)*smoothstep(-1440.,-1400.,p.x)*smoothstep(10.,-70.,p.y),mar=smoothstep(1040.,1150.,p.x)*(1.-doce);
+       vec3 corpo=mix(vec3(.010,.075,.095),vec3(.10,.33,.31),raso)*luz*1.15;corpo=mix(corpo,mix(vec3(.018,.040,.026),vec3(.075,.085,.045),raso)*luz,doce);corpo+=vec3(.01,.05,.045)*uLuzSol*sn*max(0.,n.x*uSol.x+n.y*uSol.z)*.9;
        vec3 c=mix(corpo,ref,F);vec3 h=normalize(v+uSol);float nh=max(dot(normalize(vec3(n.x*1.25,1.,n.y*1.25)),h),0.);c+=uLuzSol*sn*(pow(nh,900.)*9.+pow(nh,140.)*.35)*(F*3.+.12);
        float es=texture2D(uRuido,p*.06+n*.4+t*.003).g*.6+texture2D(uRuido,p*.21-t*.006).b*.5;
-       float ond=sin(fora*.55-t*.55+rs*9.)*.5+.5;float f=(1.-cais)*smoothstep(13.,0.,fora)*smoothstep(.50,.72,es+ond*.34-fora*.012)+cais*smoothstep(1.6,0.,fora)*smoothstep(.45,.8,es)*.6;
+       float ond=sin(fora*.55-t*.55+rs*9.)*.5+.5;float f=(1.-cais)*mix(.28,1.,mar)*(1.-doce)*smoothstep(mix(6.,14.,mar),0.,fora)*smoothstep(.50,.72,es+ond*.34-fora*.012)+cais*smoothstep(1.6,0.,fora)*smoothstep(.45,.8,es)*.6;
        c=mix(c,vec3(.78,.82,.82)*luz*.9,clamp(f,0.,1.)*.85);gl_FragColor=vec4(neblina(c,vMundo),1.);}`,
     }));
     this.m.frustumCulled = false; cena.add(this.m);

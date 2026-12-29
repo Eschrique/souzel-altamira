@@ -61,7 +61,7 @@ button.lin{width:100%;text-align:left}button.lin:hover{background:var(--alto)}
 #mapa{left:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:200px;height:44px}#mapa:hover,#acao:hover{background:var(--alto)}
 #mini{position:fixed;left:12px;bottom:calc(64px + env(safe-area-inset-bottom));width:200px;height:200px;border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.16);pointer-events:none}#mini canvas{width:100%;height:100%;display:block}
 #bairro{position:absolute;left:8px;bottom:8px;background:var(--fundo);border-radius:6px;padding:0 8px;font-size:14px;line-height:24px;font-weight:500}
-#atlas{position:fixed;inset:0;z-index:5;background:#4a829c}#atlas canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:0}#atlas canvas:active{cursor:grabbing}
+#atlas{position:fixed;inset:0;z-index:5;background:#347498}#atlas canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:0}#atlas canvas:active{cursor:grabbing}
 #atlasB,#atlasF{position:absolute;background:var(--fundo);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.16)}
 #atlasB{top:calc(12px + env(safe-area-inset-top));right:12px;display:flex;padding:4px}#atlasB button{height:44px;padding:0 16px;border-radius:8px;font-weight:500}#atlasB button:hover{background:var(--alto)}
 #atlasF{left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(420px,calc(100% - 24px));padding:16px;display:flex;flex-direction:column;gap:4px}#atlasF strong{font-size:20px;line-height:24px}#atlasF span{color:var(--sec)}#atlasF .duo{margin-top:12px}

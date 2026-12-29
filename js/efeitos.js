@@ -31,8 +31,8 @@ void main(){vec3 c;vec2 a=texture2D(tA,vUv).rg;float z=texture2D(tP,vUv).r;
 const FINAL = `varying vec2 vUv;uniform sampler2D tC;uniform float uExp,uNoite,uDour,uT;
 vec3 aces(vec3 c){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);c=a*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.432951)+.238081);return clamp(b*c,0.,1.);}
 void main(){vec3 c=max(texture2D(tC,vUv).rgb,0.)*uExp*1.5;c*=mix(vec3(1.),vec3(1.03,1.,.97),uDour);c=aces(c);float l=dot(c,vec3(.2126,.7152,.0722));
- vec3 somb=mix(vec3(.94,1.,1.07),vec3(.82,.95,1.22),uNoite),alta=mix(vec3(1.03,1.005,.955),vec3(1.06,.995,.93),uDour);c*=mix(somb,alta,smoothstep(.04,.62,l));
- c=mix(vec3(l),c,1.0+.08*uDour-.12*uNoite);c=mix(c,c*c*(3.-2.*c),.24);vec2 q=vUv-.5;c*=1.-dot(q,q)*.34;
+ vec3 somb=mix(mix(vec3(.90,1.,1.08),vec3(1.,.96,1.05),uDour),vec3(.80,.92,1.26),uNoite),alta=mix(vec3(1.04,1.005,.94),vec3(1.07,.98,.95),uDour);c*=mix(somb,alta,smoothstep(.04,.62,l));
+ c=mix(vec3(l),c,(1.16-.10*uDour-.10*uNoite)*mix(1.,mix(.55,1.,smoothstep(.0,.30,l)),uDour));c=mix(c,c*c*(3.-2.*c),.34-.14*uDour);vec2 q=vUv-.5;c*=1.-dot(q,q)*.34;
  c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy+uT,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(c,1.);}`;
 
 export class Efeitos {

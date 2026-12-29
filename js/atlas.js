@@ -1,6 +1,6 @@
 // O mapa: radar que gira com a câmera, mapa de tela cheia com zoom e o caminho até o destino marcado
 import { LOTES, XS, ZS, NOS, TUNEL, ESTRADAS, CENTRO, FORNECEDOR, CASA, BERCOS, quadra, urbana, gps } from './malha.js';
-import { terra, altura, suave, bairro, BAIRROS, FAROL, distEstrada } from './mapa.js';
+import { terra, altura, suave, fbm, bairro, BAIRROS, FAROL, distEstrada } from './mapa.js';
 import { EMPRESAS } from './bolsa.js';
 import { OBRAS } from './economia.js';
 
@@ -15,11 +15,11 @@ function pintaFundo() {
   const W = LARG / TOM, H = ALT / TOM, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const u = Math.min(nx - 1.001, x * TOM / CEL), v = Math.min(nz - 1.001, y * TOM / CEL), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * nx + i, l = F => (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + nx] * (1 - a) + F[k + nx + 1] * a) * b;
-    const t = l(T), h = l(A), wx = X0 + x * TOM, wz = Z0 + y * TOM; let p;
-    if (t < 0) p = mis([132, 186, 200], [74, 130, 156], suave(0, -90, t)); // raso mais claro
+    const t = l(T), h = l(A), gr = fbm(x * 0.11, y * 0.11), wx = X0 + x * TOM, wz = Z0 + y * TOM; let p;
+    if (t < 0) { const f = suave(0, -150, t), q = Math.floor(f * 5) / 5 * 0.6 + f * 0.4; p = mis(mis([142, 208, 212], [52, 116, 152], q), mis([126, 150, 132], [84, 112, 104], f), suave(-740, -840, wx) * suave(-1440, -1400, wx) * suave(10, -70, wz)); } // raso mais claro
     else {
       const praia = wx > 1040 && wz < 30 ? 80 : 9, so = (A[k + 1] - A[k]) * 0.9 + (A[k + nx] - A[k]) * 0.9; p = mis([200, 209, 180], [172, 190, 148], suave(-770, -900, wx) * suave(-1010, -880, wz));
-      p = mis([233, 218, 178], p, suave(praia * 0.8, praia * 1.1, t)); if (h > 2) p = mis(p, [142, 163, 124], suave(2, 90, h)).map(v => v - Math.max(-34, Math.min(34, so * 3)));
+      p = mis([233, 218, 178], p, suave(praia * 0.8, praia * 1.1, t)); { const m = suave(0.5, 0.62, gr) * suave(praia, praia + 22, t); p = mis(p, [139, 168, 118], m * 0.7); } if (h > 2) p = mis(p, [142, 163, 124], suave(2, 90, h)).map(v => v - Math.max(-34, Math.min(34, so * 3)));
     }
     const o = (y * W + x) * 4; d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = 255;
   }
@@ -75,18 +75,18 @@ export class Atlas {
   // desenha em g, com o centro da tela em v, e escala em pixels por metro
   desenha(g, W, H, v, giro, perto, dpr) {
     this.fundo ??= pintaFundo(); const j = this.jogo, p = this.rua.p, { ave, ruas, est, qua, ver, pre } = this.vias(), E = v.e * dpr, s = 1 / v.e, base = () => { g.setTransform(1, 0, 0, 1, W / 2, H / 2); g.rotate(giro); g.scale(E, E); g.translate(-v.x, -v.z); };
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#4a829c'; g.fillRect(0, 0, W, H); base(); g.imageSmoothingEnabled = true; g.drawImage(this.fundo, X0, Z0, LARG, ALT); g.lineJoin = g.lineCap = 'round';
-    g.fillStyle = '#c9c6bc'; g.fillRect(-786, -41, 1172, 41); g.fillStyle = '#e2dfd6'; g.fill(qua); g.fillStyle = '#a9c48d'; g.fill(ver); if (v.e > 0.45) { g.fillStyle = '#d0ccc0'; g.fill(pre); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#347498'; g.fillRect(0, 0, W, H); base(); g.imageSmoothingEnabled = true; g.drawImage(this.fundo, X0, Z0, LARG, ALT); g.lineJoin = g.lineCap = 'round';
+    g.fillStyle = '#c9c6bc'; g.fillRect(-786, -41, 1172, 41); g.fillStyle = '#e2dfd6'; g.fill(qua); g.fillStyle = '#a9c48d'; g.fill(ver); if (v.e > 0.3) { g.save(); g.translate(3.5, 4); g.fillStyle = 'rgba(70,66,54,.28)'; g.fill(pre); g.restore(); g.fillStyle = '#d3cdbd'; g.fill(pre); g.lineWidth = 0.8; g.strokeStyle = '#b3ac9a'; g.stroke(pre); }
     const via = (q, l, c) => { g.lineWidth = l; g.strokeStyle = c; g.stroke(q); }, min = perto ? 0 : 2.2 * s; via(est, Math.max(24, min * 2), '#8f8a7c'); via(ruas, Math.max(12, min), '#fbfaf6'); via(ave, Math.max(18, min * 1.5), '#fbfaf6'); via(est, Math.max(18, min * 1.5), '#f6dd96');
     if (v.e > 0.4) for (const l of LOTES) { const d = j.bolsa.donoDe(l.id), q = j.e.lotes[l.id]; g.fillStyle = q ? '#9c331b' : d ? hex(EMPRESAS[d].cor) : '#ffffff'; g.fillRect(l.x - 13, l.z - 10.5, 26, 21); if (!q && !d) { g.strokeStyle = '#8a877d'; g.lineWidth = 1.4; g.strokeRect(l.x - 12.3, l.z - 9.8, 24.6, 19.6); } }
-    if (this.rota) { g.beginPath(); this.rota.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.lineWidth = Math.max(9, 7 * s); g.strokeStyle = '#ffffff'; g.stroke(); g.lineWidth = Math.max(6, 4.5 * s); g.strokeStyle = '#1f5fae'; g.stroke(); }
+    if (this.rota) { g.beginPath(); this.rota.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.lineWidth = Math.max(9, 7 * s); g.strokeStyle = '#ffffff'; g.stroke(); g.lineWidth = Math.max(6, 4.5 * s); g.strokeStyle = '#d1387f'; g.stroke(); }
     // daqui em diante, tamanho fixo na tela e sempre de pé
     const na = (x, z) => { const a = (x - v.x) * E, b = (z - v.z) * E, c = Math.cos(giro), n = Math.sin(giro); return [W / 2 + a * c - b * n, H / 2 + a * n + b * c]; }, borda = (q, m) => { if (!perto) return q; const dx = q[0] - W / 2, dy = q[1] - H / 2, k = Math.max(Math.abs(dx) / (W / 2 - m), Math.abs(dy) / (H / 2 - m)); return k > 1 ? [W / 2 + dx / k, H / 2 + dy / k] : q; };
     const texto = (t, x, y, tam, cor) => { g.font = `600 ${tam * dpr}px Sofia`; g.textAlign = 'center'; g.lineWidth = 3.5 * dpr; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeText(t, x, y); g.fillStyle = cor; g.fillText(t, x, y); }; g.setTransform(1, 0, 0, 1, 0, 0);
     if (!perto) { for (const [n, x, z] of BAIRROS) if (v.e < 1.6) texto(n, ...na(x, z), v.e > 0.35 ? 17 : 14, '#3a3e39'); if (v.e >= 1.6) for (const l of LOTES) { const [x, y] = na(l.x, l.z); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue; const d = j.bolsa.donoDe(l.id), n = d ? this.rua.predios.v[l.id]?.f?.nome : j.e.lotes[l.id] ? '' : 'Aluga-se'; if (n) texto(n, x, y + 4 * dpr, 12, '#1a1c1b'); } }
     const pino = (k, x, z, cor, longe) => { const q = na(x, z), [a, b] = longe ? borda(q, 24) : q; if (a < 0 || b < 0 || a > W || b > H) return; g.setTransform(dpr, 0, 0, dpr, a, b); g.beginPath(); g.arc(0, 0, 12, 0, TAU); g.fillStyle = cor; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 1.5; if (k) g.stroke(p2(k)); g.setTransform(1, 0, 0, 1, 0, 0); };
     for (const [k, x, z] of this.lugares()) pino(k, x, z, k === 'loja' ? '#9c331b' : k === 'carro' ? '#1f5fae' : '#1a1c1b', k === 'casa' || k === 'carro');
-    if (this.destino) { const [a, b] = borda(na(this.destino.x, this.destino.z), 20); g.beginPath(); g.arc(a, b, 8 * dpr, 0, TAU); g.fillStyle = '#1f5fae'; g.fill(); g.lineWidth = 3 * dpr; g.strokeStyle = '#fff'; g.stroke(); }
+    if (this.destino) { const [a, b] = borda(na(this.destino.x, this.destino.z), 20); g.beginPath(); g.arc(a, b, 8 * dpr, 0, TAU); g.fillStyle = '#d1387f'; g.fill(); g.lineWidth = 3 * dpr; g.strokeStyle = '#fff'; g.stroke(); }
     const [a, b] = na(p.x, p.z); g.setTransform(dpr, 0, 0, dpr, a, b); g.rotate(giro - p.g); g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, 8.5); g.lineTo(-4, 0); g.lineTo(-8, -8.5); g.closePath(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#1a1c1b'; g.fill();
     if (perto) { const n = [W / 2 - Math.sin(-giro) * 1e4, H / 2 - Math.cos(giro) * 1e4], [nx, ny] = borda(n, 15 * dpr); g.setTransform(dpr, 0, 0, dpr, nx, ny); g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fillStyle = '#f6f6f4'; g.fill(); g.fillStyle = '#1a1c1b'; g.font = '600 12px Sofia'; g.textAlign = 'center'; g.fillText('N', 0, 4); }
   }

@@ -4,7 +4,7 @@ import { EXRLoader } from './vendor/EXRLoader.js';
 
 // uniformes que todo material da cena enxerga
 export const U = {
-  uSol: { value: new T.Vector3(0, 1, 0) }, uLut: { value: null }, uNoite: { value: 0 }, uT: { value: 0 }, uFog: { value: 0.00017 },
+  uSol: { value: new T.Vector3(0, 1, 0) }, uLut: { value: null }, uNoite: { value: 0 }, uT: { value: 0 }, uFog: { value: 0.00012 },
   uNuvem3: { value: null }, uCob: { value: 0.5 }, uNa: { value: null }, uNb: { value: null }, uNm: { value: 0 },
   uRuido: { value: null }, uMc: { value: null }, uMn: { value: null }, uLuzSol: { value: new T.Color() },
 };
@@ -63,6 +63,7 @@ void main(){float az=vUv.x*3.14159265,el=max(vUv.y*vUv.y*1.5708,.0035);vec3 d=ve
   vec3 a=exp(-(bR+bO)*(od.x+ol.x)-bM*1.1*(od.y+ol.y));R+=a*r.x;M+=a*r.y;}
  float c=dot(d,s),g=.78,pR=.0597*(1.+c*c),pM=.1194*(1.-g*g)*(1.+c*c)/((2.+g*g)*pow(1.+g*g-2.*g*c,1.5));
  vec3 mu=vec3(.075,.125,.225)*smoothstep(-.24,.35,sin(uAlt))*(1.-exp(-bR*od.x*2.));vec3 k=mu+20.*(R*bR*pR*1.55+M*bM*pM+R*bR*.03);k=mix(vec3(dot(k,vec3(.3,.55,.15))),k,mix(.5,1.,smoothstep(-.02,.2,uAlt)));
+ float ro=exp(-pow((uAlt-.06)/.17,2.));k*=mix(vec3(1.),mix(vec3(1.08,.80,.86),vec3(1.16,.70,1.04),smoothstep(.5,2.6,az)),ro*smoothstep(0.,.22,el)*smoothstep(1.5,.5,el)); // fim de tarde rosado, mais violeta do lado oposto ao sol
  vec3 lua=mix(vec3(.020,.027,.042),vec3(.0045,.008,.019),pow(vUv.y,.7));gl_FragColor=vec4(k+lua*uNoite,1.);}`;
 
 const nuvemFS = `precision highp sampler3D;varying vec2 vUv;uniform vec3 uCorSol;${CEU}${NUVEM}
@@ -154,8 +155,8 @@ export class Ceu {
     }
     const c = lua ? [0.5, 0.62, 1].map(v => v * 0.42 * suave(-0.045, -0.13, real.y)) : this.corSol(alt).map(v => v * 8.2 * suave(-0.045, 0.05, real.y));
     this.sol.color.setRGB(...c); this.sol.intensity = 1; U.uLuzSol.value.copy(this.sol.color); this.mNuv.uniforms.uCorSol.value.copy(this.sol.color).multiplyScalar(lua ? 0.12 : 1);
-    this.exp = 0.62 + 0.75 * suave(0.35, -0.02, real.y) + 2.2 * U.uNoite.value + 3 * suave(0.1, -0.05, real.y) * suave(-0.32, -0.06, real.y);
-    this.mist = 0.22 + 0.42 * suave(0.55, 0.1, real.y) * (1 - U.uNoite.value) + 0.25 * U.uNoite.value; // ar mais denso no começo e no fim do dia
+    this.exp = 0.64 + 0.5 * suave(0.35, -0.02, real.y) + 2.2 * U.uNoite.value + 3 * suave(0.1, -0.05, real.y) * suave(-0.32, -0.06, real.y);
+    this.mist = 0.16 + 0.2 * suave(0.55, 0.1, real.y) * (1 - U.uNoite.value) + 0.25 * U.uNoite.value; // ar mais denso no começo e no fim do dia
     const dh = this.hEnv === null ? 12 : Math.abs(h - this.hEnv);
     if (Math.min(dh, 24 - dh) > 0.22) {
       this.hEnv = h;

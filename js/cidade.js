@@ -28,7 +28,7 @@ float ln(float d,float m,float w){return 1.-smoothstep(m-w,m+w,d);}`)
  vec3 gr=mix(texture2D(t_capim,p*.11).rgb,texture2D(t_capim,p*.023).rgb,.45);gr*=mix(vec3(.80,.86,.62),vec3(1.12,1.08,.80),r1.r*.6+r2.g*.4);
  vec3 mt=mix(vec3(.030,.052,.018),vec3(.062,.085,.028),r2.r*.7+r1.b*.3);float dist=length(vMundo-cameraPosition);
  float alto=smoothstep(4.,16.,vMundo.y);vec3 c=mix(gr,mt,alto*(.55+.45*smoothstep(300.,900.,dist)));c=mix(c,vec3(.20,.17,.14)*(.6+.8*r2.b),smoothstep(.34,.55,ing+(r2.g-.5)*.25));
- float praia=smoothstep(-.09,-.26,vMundo.y+(r2.r-.5)*.16);vec3 ar=vec3(.62,.53,.39)*(.80+.35*texture2D(t_terra,p*.2).r+.12*r2.g);ar*=mix(.55,1.,smoothstep(-1.75,-.7,vMundo.y));c=mix(c,ar,praia);gR=mix(gR,.35,praia*smoothstep(-1.,-1.6,vMundo.y));
+ float praia=smoothstep(-.09,-.26,vMundo.y+(r2.r-.5)*.16);vec3 ar=vec3(.62,.53,.39)*(.80+.35*texture2D(t_terra,p*.2).r+.12*r2.g);ar*=mix(.55,1.,smoothstep(-1.75,-.7,vMundo.y));{float br=smoothstep(-740.,-850.,p.x)*step(-1000.,p.y);ar=mix(ar,vec3(.115,.105,.055)*(.7+.7*r2.g)+vec3(.02,.035,.0)*r1.r,br);praia*=mix(1.,.85,br);}c=mix(c,ar,praia);gR=mix(gR,.35,praia*smoothstep(-1.,-1.6,vMundo.y));
  // cidade
  const bool cid=${tipo > 0};float tun=${tipo === 1 ? '1.' : '0.'}*step(abs(p.x-40.),7.5)*step(p.y,${MZ - 8}.)*step(${MZ - 150}.,p.y);
  if(cid||tun>.5){float fx=mod(p.x+320.,80.)-40.,fz=mod(p.y+90.,80.)-40.,ax=abs(fx),az=abs(fz);if(p.y>-10.)az=99.;if(p.y>-41.)az=99.;if(tun>.5)az=99.;float lg=p.x;${tipo === 2 ? 'ax=99.;az=abs(vE.x);fz=vE.x;lg=vE.y;' : ''}
@@ -201,7 +201,7 @@ export function monta(cena, tex, q, arvores, objetos) {
   for (const x of XS) for (let l = 0; l < NL; l++) for (const s of [-1, 1]) { if (distCidade(x + s * 7, ZS[l] - 40) > 0.5) continue; pos.push([x + s * 6.8, 0.15, ZS[l] - 40 + s * 12, s > 0 ? -Math.PI / 2 : Math.PI / 2]); pocas.push([x + s * 4.2, ZS[l] - 40 + s * 12]); }
   for (const { fina: p } of ESTRADAS) for (let i = 4, s = 1; i < p.length - 3; i += 5, s = -s) { const u = p[i + 1][0] - p[i - 1][0], v = p[i + 1][1] - p[i - 1][1], L = Math.hypot(u, v), a = -v / L * s, b = u / L * s, x = p[i][0], z = p[i][1]; pos.push([x + a * 11, 0.02, z + b * 11, Math.atan2(-a, -b)]); pocas.push([x + a * 8, z + b * 8]); }
   for (let x = -740; x <= 370; x += 55) { pos.push([x, 0.02, -17.5, 0]); pocas.push([x, -15]); }
-  cena.add(...porSetor(po.fim(), pos)); cena.add(fora.pocas = luzes(pocas.map(([x, z]) => [x, 0.17, z, 0, 19, 19]), [1, 0.6, 0.28], 0.17));
+  cena.add(...porSetor(po.fim(), pos)); cena.add(fora.pocas = luzes(pocas.map(([x, z]) => [x, 0.17, z, 0, 19, 19]), [1, 0.74, 0.48], 0.105));
 
   // vegetação: mata nos morros, árvores nas calçadas e nos lotes vagos, palmeiras na orla
   const mF = folha(tex, 'folha');
@@ -211,7 +211,7 @@ export function monta(cena, tex, q, arvores, objetos) {
   for (let c = 0; c < NC; c++) for (let l = 0; l < NL; l++) {
     if (!urbana(c, l)) continue; const X = XS[c] + 40, Z = ZS[l] - 40;
     for (const s of [-1, 1]) {
-      for (const k of [-31.5, 0, 31.5]) if (r() > 0.2) perto.push([X + k, 0.12, Z + s * 29.8, r() * 6, tom(), 0.6 + r() * 0.25]);
+      for (const k of [-31.5, 0, 31.5]) if (r() > 0.2) if (c > 17 || c > 13 && l < 6 || l === 4) palm.push([X + k, 0.1, Z + s * 29.8, r() * 6, null, 0.95 + r() * 0.35]); else perto.push([X + k, 0.12, Z + s * 29.8, r() * 6, tom(), 0.6 + r() * 0.25]);
       if (r() < 0.3) bancos.push([X + 4, 0.15, Z + s * 29.6, s > 0 ? Math.PI : 0]); if (r() < 0.5) lixo.push([X - 3.4, 0.15, Z + s * 30.2, r() * 6]);
       if (r() < 0.35) hidr.push([X - 36.5, 0.15, Z + s * 30.4, r() * 6]); if (r() < 0.3) for (let k = 0; k < 2 + r() * 3; k++) sacos.push([X - 4.4 - k * 0.55, 0.15, Z + s * (30.1 + r() * 0.4), r() * 6, null, 0.8 + r() * 0.5]);
       if (r() < 0.35) caixas.push([X + 20.5, 0.15, Z + s * 30.3, s > 0 ? Math.PI : 0]); if (r() < 0.3) for (const k of [-24, -21.6]) mesas.push([X + k, 0.15, Z + s * 28.6, Math.PI / 2 + r() * 0.3]); if (r() < 0.45) for (const k of [-18.5, 18.5]) vasos.push([X + k, 0.15, Z + s * 27.9, r() * 6, null, 1.25]);

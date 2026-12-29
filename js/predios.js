@@ -3,6 +3,8 @@ import * as T from './vendor/three.module.min.js';
 import { Geo, M, pecas, copias } from './geo.js';
 import { casco, andares, cobertura, torre, FRENTE } from './fachada.js';
 import { mobilia } from './interior.js';
+import { Estoque } from './loja.js';
+import { gancho } from './ceu.js';
 import { LOTES } from './malha.js';
 import { CORES_CONT, dado } from './cidade.js';
 import { EMPRESAS } from './bolsa.js';
@@ -45,9 +47,14 @@ const texto = {}; // a mesma placa serve a todas as lojas da marca
 function placa(tx, w, h, fundo = '#9c331b', tinta) {
   const k = [tx, w, h, fundo].join('|');
   if (!texto[k]) {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const x = c.getContext('2d'), n = parseInt(fundo.slice(1), 16); tinta ??= (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 > 150 ? '#1c1e1d' : '#f6f3ea';
-    x.fillStyle = fundo; x.fillRect(0, 0, c.width, c.height); x.fillStyle = tinta; x.textAlign = 'center'; x.textBaseline = 'middle'; let t = c.height * 0.8; do x.font = `650 ${t -= 2}px Sofia, sans-serif`; while (x.measureText(tx).width > 980); x.fillText(tx, 512, c.height * 0.54);
-    const m = new T.CanvasTexture(c); m.colorSpace = T.SRGBColorSpace; m.anisotropy = 8; texto[k] = new T.MeshStandardMaterial({ map: m, roughness: 0.5, emissive: 0xffffff, emissiveMap: m, emissiveIntensity: 0.12 });
+    // letras com volume; a folha de brilho acende só o que a lâmpada de trás ilumina
+    const L = 2048, n = parseInt(fundo.slice(1), 16), nova = () => { const c = document.createElement('canvas'); c.width = L; c.height = Math.round(L * h / w); return c; }, c = nova(), b = nova(), x = c.getContext('2d'), y = b.getContext('2d'), H = c.height, u = H / 100; tinta ??= (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 > 150 ? '#1c1e1d' : '#f6f3ea';
+    x.fillStyle = fundo; x.fillRect(0, 0, L, H); y.fillStyle = '#000'; y.fillRect(0, 0, L, H); y.fillStyle = fundo; y.globalAlpha = 0.05; y.fillRect(0, 0, L, H); y.globalAlpha = 1; for (let i = 1; i < 6; i++) { x.fillStyle = 'rgba(0,0,0,.16)'; x.fillRect(L * i / 6, 0, 3, H); } x.fillStyle = 'rgba(255,255,255,.10)'; x.fillRect(0, 0, L, 3 * u); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, H - 4 * u, L, 4 * u);
+    for (const q of [x, y]) { q.textAlign = 'center'; q.textBaseline = 'middle'; } let t = H * 0.74; do x.font = `650 ${t -= 3}px Sofia, sans-serif`; while (x.measureText(tx).width > L * 0.94); y.font = x.font;
+    x.fillStyle = 'rgba(0,0,0,.35)'; x.fillText(tx, L / 2 + 3 * u, H * 0.54 + 4 * u); x.fillStyle = '#6d6a63'; for (let i = 4; i > 0; i--) x.fillText(tx, L / 2 + i * 0.5 * u, H * 0.54 + i * 0.6 * u); x.fillStyle = tinta; x.fillText(tx, L / 2, H * 0.54);
+    y.shadowColor = tinta; y.shadowBlur = 9 * u; y.fillStyle = tinta === '#1c1e1d' ? '#fff3d8' : tinta; if (tinta === '#1c1e1d') { y.shadowColor = '#fff3d8'; y.fillRect(0, 0, L, H); y.shadowBlur = 0; y.fillStyle = tinta; } y.fillText(tx, L / 2, H * 0.54);
+    const tex = q => { const m = new T.CanvasTexture(q); m.colorSpace = T.SRGBColorSpace; m.anisotropy = 8; return m; };
+    texto[k] = gancho(new T.MeshStandardMaterial({ map: tex(c), roughness: 0.42, emissive: 0xffffff, emissiveMap: tex(b) }), 'placa', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=.06+.5*uNoite;'); });
   }
   return new T.Mesh(new T.PlaneGeometry(w, h), texto[k]);
 }
@@ -88,8 +95,8 @@ export class Predios {
     let fez = false;
     for (const id in this.v) {
       const v = this.v[id]; if (!v.loja) continue; const l = LOTES[id], d = Math.hypot(cam.position.x - l.x, cam.position.y, cam.position.z - l.z), k = v.f.tipo + v.f.cheio + v.f.cor;
-      if (v.dk !== k && d < 85 && !fez) { const q = this.dentro[k] ??= (() => { const g = new Geo(), i = mobilia(g, v.f.tipo, v.f.cheio, v.f.cor); return { geo: g.fim(), ...i }; })(); if (v.in) v.o.remove(v.in); else v.sol = v.sol.concat(q.sol); v.in = new T.Mesh(q.geo.clone(), pecas()); v.in.castShadow = v.in.receiveShadow = true; for (const n of new Set(q.objetos.map(o => o[0]))) { const o = copias(this.cidade.objetos.geo[n], q.objetos.filter(o => o[0] === n).map(o => o.slice(1)), this.cidade.objetos.mat); o.computeBoundingSphere(); v.in.add(o); } v.o.add(v.in); v.dk = k; v.q = q; fez = true; this.versao++; }
-      if (v.in) v.in.visible = d < 95;
+      if (v.dk !== k && d < 85 && !fez) { const q = this.dentro[k] ??= (() => { const g = new Geo(), e = new Estoque(this.cidade.loja), i = mobilia(g, e, v.f.tipo, v.f.cheio, v.f.cor); return { geo: g.fim(), est: [e.fim(e.perto), e.fim(e.longe)], ...i }; })(); if (v.in) v.o.remove(v.in); else v.sol = v.sol.concat(q.sol); v.in = new T.Mesh(q.geo.clone(), pecas()); v.in.castShadow = v.in.receiveShadow = true; v.est = q.est.map((g, i) => { const e = new T.Mesh(g, this.cidade.loja.mat); e.castShadow = !i; e.receiveShadow = true; v.in.add(e); return e; }); for (const n of new Set(q.objetos.map(o => o[0]))) { const o = copias(this.cidade.objetos.geo[n], q.objetos.filter(o => o[0] === n).map(o => o.slice(1)), this.cidade.objetos.mat); o.computeBoundingSphere(); v.in.add(o); } v.o.add(v.in); v.dk = k; v.q = q; fez = true; this.versao++; }
+      if (v.in) { v.in.visible = d < 95; v.est[0].visible = d < 32; v.est[1].visible = d >= 32; }
     }
   }
   // contornos no mundo; o giro dos lotes é 0 ou meia-volta. O teto e os vidros da loja só servem para a câmera

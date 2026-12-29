@@ -2,7 +2,7 @@
 import { M } from './geo.js';
 
 const conc = { c: 0x8d8b85, m: M.concreto }, teto = { c: 0x7b7973, m: M.concreto };
-const REBOCO = [0xc9bda3, 0xb7b1a4, 0xd3ccbc, 0xa9b0aa, 0xc2a48c, 0xb9a27f, 0x9aa5a8, 0xd9d2c0], TIJOLO = [0x8c4a36, 0x7a4334, 0x9a5a40, 0x6f4a3c];
+const REBOCO = [0xc9bda3, 0xb7b1a4, 0xd3ccbc, 0xa9b0aa, 0xc2a48c, 0xb9a27f, 0x9aa5a8, 0xd9d2c0, 0xf0e9da, 0xe8d3bd, 0xd5e0da, 0xefe6d2, 0xe3c3ae, 0xc5d6d8], TIJOLO = [0x8c4a36, 0x7a4334, 0x9a5a40, 0x6f4a3c];
 const pega = (l, r) => l[Math.floor(r() * l.length)];
 
 // mureta, caixa d'água, ar-condicionado, antena
@@ -17,8 +17,9 @@ export function cobertura(g, w, d, x, y, z, r, c) {
 const ESTILOS = [M.janelas, M.tijanela, M.fita, M.vidro];
 // andares de cima com faixas, pilastras, sacadas e aparelhos de ar; frente em +z
 export function andares(g, n, w, d, x, y, z, r, est, c, fundo = true) {
+  if (est === 5) return condominio(g, n, w, d, x, y, z);
   const m = ESTILOS[est], h = est === 3 ? 3.4 : 3.3, alt = n * h, fx = { c: est === 1 ? 0xb9b1a0 : est === 3 ? 0x3b4245 : c, m: est === 3 ? M.metal : M.reboco }, lados = fundo ? [1, -1] : [1];
-  g.caixa(w, alt, d, x, y, z, { c: est === 3 ? 0x4b585e : c, m, topo: teto });
+  g.caixa(w, alt, d, x, y, z, { c: est === 3 ? pega([0x4b585e, 0x3f6f7d, 0x5d8f94, 0x6f8797, 0x8a7a66], r) : c, m, topo: teto });
   for (let k = est === 3 ? 2 : 1; k < n; k += est === 3 ? 3 : 1) g.caixa(w + 0.24, est === 2 ? 0.34 : 0.2, d + 0.24, x, y + k * h - 0.12, z, fx);
   if (est < 2) { const v = Math.max(1, Math.floor(w / 3.1)); for (const s of lados) for (let k = 0; k <= v; k += est ? 1 : 2) g.caixa(0.42, alt, 0.16, x - s * w / 2 + s * Math.min(w, k * 3.1), y, z + s * (d / 2 + 0.05), fx); }
   if (est === 0) { // sacadas
@@ -30,9 +31,16 @@ export function andares(g, n, w, d, x, y, z, r, est, c, fundo = true) {
   return alt;
 }
 
+// torre de varandas corridas: lajes brancas, guarda-corpo de vidro e pele verde-água
+function condominio(g, n, w, d, x, y, z) {
+  const h = 3.4, br = { c: 0xf2efe6, m: M.reboco }, gu = { c: 0xa9ccd0 };
+  g.caixa(w, n * h, d, x, y, z, { c: 0x5f9aa0, m: M.vidro, topo: teto }); for (const s of [-1, 1]) g.caixa(0.5, n * h + 2.4, d * 0.3, x + s * (w / 2 + 0.9), y, z, br);
+  for (let k = 0; k < n; k++) { const f = 1.1 + 0.75 * Math.abs(Math.sin(k * 0.42)); g.caixa(w + 1.4, 0.26, d + f * 2, x, y + k * h - 0.1, z, br); if (k) for (const s of [-1, 1]) g.caixa(w + 1.3, 0.95, 0.05, x, y + k * h + 0.16, z + s * (d / 2 + f - 0.06), gu); }
+  return n * h;
+}
 // torre da cidade; devolve o contorno do térreo para a colisão
 export function torre(g, x, z, r, fator, giro = 1) {
-  const w = 21 + r() * 7, d = 18 + r() * 6, est = Math.floor(r() * 5), n = 4 + Math.floor(r() * (est === 3 ? 24 : est === 4 ? 18 : 12) * fator), c = est === 1 ? pega(TIJOLO, r) : pega(REBOCO, r), y = 4.7;
+  const w = 21 + r() * 7, d = 18 + r() * 6, est = fator > 1 && r() < 0.5 ? (r() < 0.55 ? 3 : 5) : Math.floor(r() * 6), n = 4 + Math.floor((fator > 1 ? 0.25 + 0.75 * r() : r()) * (est === 3 ? 36 : est === 5 ? 30 : est === 4 ? 18 : 12) * fator), c = est === 1 ? pega(TIJOLO, r) : pega(REBOCO, r), y = 4.7;
   g.caixa(30.6, 0.1, 27.6, x, 0.13, z, conc);
   // térreo de lojas com marquise e pilares
   g.caixa(w + 2.4, 4.2, d + 2.4, x, 0.2, z, { c: 0x4a4d4c, m: M.vitrine, topo: teto });
@@ -46,7 +54,8 @@ export function torre(g, x, z, r, fator, giro = 1) {
     alt = andares(g, n, w, d, x, y, z, r, est, c);
     if (est === 3 && n > 9) { W = w * 0.66; D = d * 0.66; alt += andares(g, 3, W, D, x, y + alt, z, r, 3, c); } else if (est !== 3) { g.caixa(w + 0.8, 0.42, d + 0.8, x, y + alt - 0.1, z, { c: est === 1 ? 0xbab2a1 : c, m: M.reboco, topo: teto }); if (est === 0) g.caixa(3.6, alt + 3.4, d * 0.42, x + w / 2 - 1, y, z, { c: pega(REBOCO, r), m: M.reboco, topo: teto }); }
   }
-  cobertura(g, W, D, x, y + alt + 0.2, z, r, est === 3 ? 0x6d7477 : c);
+  if (est > 2 && est !== 4 && n > 14) { const ne = { c: pega(NEON, r), m: M.luz }, t = y + alt + 0.5; for (const s of [-1, 1]) { g.caixa(W + 0.4, 0.14, 0.14, x, t, z + s * (D / 2 + 0.15), ne); g.caixa(0.14, 0.14, D + 0.4, x + s * (W / 2 + 0.15), t, z, ne); } } // coroa acesa à noite
+  cobertura(g, W, D, x, y + alt + 0.2, z, r, est === 3 ? 0x6d7477 : est === 5 ? 0xe9e5da : c);
   return [x - w / 2 - 1.5, x + w / 2 + 1.5, z - d / 2 - 1.5, z + d / 2 + 1.5];
 }
 
@@ -86,9 +95,13 @@ export function casco(g, vidro, { est = 0, n = 0, semente = 1, aberto = true, co
   g.caixa(29.6, 4.7, 6.6, 0, 0.12, -4.7, p); g.caixa(1.2, 2.2, 0.1, 9, 0.12, -8.02, { c: 0x4d5356, m: M.metal }); // depósito nos fundos
   for (const k of [-1, 1]) g.caixa(0.3, 4.7, 12.9, k * (X - 0.15), 0.12, 5.05, p);
   g.caixa(29.6, 0.4, 13, 0, PE + 0.12, 5, { c, m: M.reboco, topo: teto });
-  for (const x of [-14.45, -7.4, 7.4, 14.45]) g.caixa(0.7, 4.5, 0.6, x, 0.12, f - 0.1, est === 1 ? { c, m: M.tijolo } : p);
-  g.caixa(29.8, 1.25, 0.35, 0, 3.62, f + 0.1, { c: cor, m: M.liso }); g.caixa(30, 0.16, 0.6, 0, 4.86, f + 0.15, { c: 0xc9c4b6, m: M.reboco }); g.caixa(29.4, 0.3, 0.3, 0, 3.34, f - 0.1, { c: 0x8f9494, m: M.metal });
-  for (const x of [-11, -5.5, 5.5, 11]) { g.barra([x, 4.95, f + 0.3], [x, 5.1, f + 1], 0.05, e); g.caixa(0.5, 0.1, 0.22, x, 5.04, f + 1, { c: 0xffe6c0, m: M.luz }); }
+  // quatro revestimentos: ripas de madeira, azulejo, tijolo aparente e chapa escura
+  const jeito = aberto ? semente % 4 : 3, base = { c: [0x3a3835, 0x8f8a80, 0x55504a, 0x2b2e30][jeito], m: M.concreto }, pele = [{ c: 0x9a6b42, m: M.madeira }, { c: pega([0x2f6f6a, 0x34506a, 0xa9563a, 0xd9d2bf], r), m: M.piso }, { c: 0x9a5a40, m: M.tijolo }, { c: 0x3a3f42, m: M.liso }][jeito], friso = { c: jeito === 3 ? 0x8f9494 : 0xd9d4c6, m: jeito === 3 ? M.metal : M.reboco };
+  for (const x of [-14.45, -7.4, 7.4, 14.45]) { g.caixa(0.7, 4.5, 0.6, x, 0.12, f - 0.1, est === 1 && jeito === 2 ? { c, m: M.tijolo } : p); if (!aberto) continue; if (jeito === 0) for (let i = 0; i < 6; i++) g.caixa(0.085, 3.1, 0.06, x - 0.3 + i * 0.12, 0.5, f + 0.23, pele); else g.caixa(0.74, 3.1, 0.08, x, 0.5, f + 0.22, pele); g.caixa(0.86, 0.42, 0.24, x, 0.12, f + 0.22, base); g.caixa(0.86, 0.12, 0.2, x, 3.42, f + 0.22, friso); }
+  // caixa do letreiro com moldura, luz por baixo e cornija
+  g.caixa(29.8, 1.25, 0.34, 0, 3.62, f + 0.1, { c: cor, m: M.liso }); g.caixa(29.9, 0.09, 0.44, 0, 3.56, f + 0.12, friso); g.caixa(29.9, 0.09, 0.44, 0, 4.82, f + 0.12, friso); g.caixa(30, 0.2, 0.66, 0, 4.91, f + 0.15, { c: 0xc9c4b6, m: M.reboco, topo: teto }); g.caixa(30.2, 0.1, 0.9, 0, 5.11, f + 0.15, { c: 0xb5b0a2, m: M.reboco, topo: teto }); g.caixa(29.4, 0.3, 0.3, 0, 3.34, f - 0.1, { c: 0x2b2e30, m: M.liso });
+  if (aberto) { g.caixa(29, 0.03, 0.05, 0, 3.52, f + 0.2, { c: 0xffe2b0, m: M.luz }); for (const x of [-13.6, 13.6]) { g.barra([x, 3.3, f + 0.2], [x, 3.3, f + 1.5], 0.05, e); g.caixa(0.14, 0.86, 0.86, x, 2.3, f + 0.98, { c: cor, m: M.liso }); g.caixa(0.16, 0.5, 0.5, x, 2.48, f + 0.98, { c: 0xf6efdc, m: M.luz }); g.caixa(0.18, 0.07, 0.94, x, 3.16, f + 0.98, e); } }
+  for (const x of [-11, -5.5, 0, 5.5, 11]) { g.barra([x, 5, f + 0.4], [x, 5.35, f + 0.8], 0.045, e); g.barra([x, 5.35, f + 0.8], [x, 5.1, f + 1.15], 0.045, e); g.cil(0.17, 0.16, x, 4.96, f + 1.18, e, 0.05, 12); g.cil(0.12, 0.02, x, 4.94, f + 1.18, { c: 0xffe6c0, m: M.luz }, 0.12, 10); }
   if (aberto) {
     g.caixa(29, 0.03, 12.9, 0, 0.12, 5, I(0xb9b3a5, M.piso));
     g.quad([-14.5, 0.12, -1.38], [14.5, 0.12, -1.38], [14.5, PE + 0.12, -1.38], [-14.5, PE + 0.12, -1.38], I(0xd9d4c7)); // parede do fundo
@@ -96,10 +109,15 @@ export function casco(g, vidro, { est = 0, n = 0, semente = 1, aberto = true, co
     g.quad([-14.6, PE + 0.11, -1.4], [14.6, PE + 0.11, -1.4], [14.6, PE + 0.11, f], [-14.6, PE + 0.11, f], I(0xd6d3ca));
     for (let i = -2; i <= 2; i++) for (const z of [1.5, 6.5]) g.quad([i * 5.6 - 1.2, PE + 0.07, z - 0.3], [i * 5.6 + 1.2, PE + 0.07, z - 0.3], [i * 5.6 + 1.2, PE + 0.07, z + 0.3], [i * 5.6 - 1.2, PE + 0.07, z + 0.3], { c: 0xfff3dc, m: M.luz, int: 1 });
     // vidros dos dois lados e vão livre de 5 m no meio
-    for (const k of [-1, 1]) { g.caixa(11.6, 0.4, 0.28, k * 8.5, 0.12, f, { c: 0x5c5a55, m: M.concreto }); for (const x of [2.6, 5, 9.9, 12.2]) g.caixa(0.09, 2.85, 0.12, k * x, 0.5, f, e); g.caixa(11.8, 0.09, 0.14, k * 8.5, 3.28, f, e); g.caixa(11.8, 0.05, 0.12, k * 8.5, 2.5, f, e); vidro.caixa(11.7, 2.8, 0.02, k * 8.5, 0.5, f, { c: 0xffffff }); }
+    for (const k of [-1, 1]) { g.caixa(11.6, 0.38, 0.28, k * 8.5, 0.12, f, base); g.caixa(11.7, 0.05, 0.4, k * 8.5, 0.5, f + 0.03, friso); for (const x of [2.6, 4.7, 9.6, 12]) g.caixa(0.07, 2.8, 0.12, k * x, 0.55, f, e); g.caixa(11.8, 0.1, 0.16, k * 8.5, 3.26, f, e); vidro.caixa(11.7, 2.74, 0.02, k * 8.5, 0.54, f, { c: 0xffffff });
+      // folha da porta aberta para dentro, com puxador
+      const x = k * 2.5, z = f - 1.05; for (const q of [f - 0.1, f - 2]) g.caixa(0.05, 2.62, 0.07, x, 0.14, q, e); for (const y of [0.14, 2.7]) g.caixa(0.05, y > 1 ? 0.07 : 0.16, 1.95, x, y, z, e); vidro.caixa(0.02, 2.45, 1.85, x, 0.28, z, { c: 0xffffff }); g.cil(0.022, 0.9, x - k * 0.09, 0.85, f - 1.85, { c: 0xc9cccb, m: M.metal }, 0.022, 8); }
+    g.caixa(5.2, 0.1, 0.16, 0, 2.86, f, e); vidro.caixa(5.1, 0.36, 0.02, 0, 2.94, f, { c: 0xffffff }); g.caixa(2.6, 0.02, 1.5, 0, 0.15, f + 0.95, { c: 0x2e2c2a, m: M.liso }); // bandeira e capacho
   } else {
     for (const x of [-11, -3.7, 3.7, 11]) { g.caixa(6.5, 3.5, 0.12, x, 0.12, f - 0.05, { c: pega([0x8d9192, 0x7a8486, 0x9a948a], r), m: M.rolo }); g.caixa(6.5, 0.14, 0.16, x, 0.12, f, e); }
   }
+  // toldo de lona lisa sobre as vitrines, em parte das lojas
+  if (aberto && !listra && semente % 3 === 0) for (const k of [-1, 1]) { const a = k * 8.5 - 5.7, b = k * 8.5 + 5.7, y0 = 2.72, y1 = 3.5, z0 = f + 1.7, z1 = f + 0.24, q = { c: cor }; g.quad([a, y0, z0], [b, y0, z0], [b, y1, z1], [a, y1, z1], q); g.quad([b, y0 - 0.01, z0], [a, y0 - 0.01, z0], [a, y1 - 0.01, z1], [b, y1 - 0.01, z1], q); g.quad([a, y0 - 0.26, z0], [b, y0 - 0.26, z0], [b, y0, z0], [a, y0, z0], q); g.quad([b, y0 - 0.26, z0 - 0.01], [a, y0 - 0.26, z0 - 0.01], [a, y0, z0 - 0.01], [b, y0, z0 - 0.01], q); g.caixa(11.4, 0.04, 0.04, k * 8.5, y0 - 0.03, z0 - 0.03, e); for (const x of [a + 0.1, b - 0.1]) g.barra([x, 2.5, z1], [x, y0, z0 - 0.05], 0.035, e); }
   if (listra) for (let i = 0; i < 28; i++) { const x = -13.8 + i * 1.022, k = i % 2 ? 0xdcd6c6 : cor; g.quad([x - 0.511, 2.75, f + 1.9], [x + 0.511, 2.75, f + 1.9], [x + 0.511, 3.6, f + 0.25], [x - 0.511, 3.6, f + 0.25], { c: k }); g.quad([x + 0.511, 2.74, f + 1.9], [x - 0.511, 2.74, f + 1.9], [x - 0.511, 3.59, f + 0.25], [x + 0.511, 3.59, f + 0.25], { c: k }); g.quad([x - 0.511, 2.5, f + 1.9], [x + 0.511, 2.5, f + 1.9], [x + 0.511, 2.75, f + 1.9], [x - 0.511, 2.75, f + 1.9], { c: k }); }
   let y = 4.9; if (n) y += andares(g, n, 29.4, 19.4, 0, y, zc, r, est, c);
   if (n && est !== 3) g.caixa(30.1, 0.4, 20.1, 0, y - 0.1, zc, { c: est === 1 ? 0xbab2a1 : c, m: M.reboco, topo: teto });
