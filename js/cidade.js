@@ -2,9 +2,11 @@
 import * as T from './vendor/three.module.min.js';
 import { U, gancho } from './ceu.js';
 import { Geo, M, copias, lataria, pecas } from './geo.js';
-import { torre, casa, hotel } from './fachada.js';
-import { XS, ZS, MX, MZ, CAIS, LOTES, BERCOS, FORNECEDOR, CENTRO, CASA, ESTRADAS, quadra, urbana } from './malha.js';
-import { NIVEL, ILHAS, FAROL, altura, terra, distCidade, distEstrada, fbm } from './mapa.js';
+import { torre, hotel, letreiros } from './fachada.js';
+import { onda } from './mar.js';
+import { poeCasa, COMUNS } from './casas.js';
+import { XS, ZS, MX, MZ, CAIS, LOTES, BERCOS, FORNECEDOR, CENTRO, CASA, CASAS, ESTRADAS, quadra, urbana } from './malha.js';
+import { NIVEL, TABUA, PIERES, PILARES, ILHAS, FAROL, altura, terra, distCidade, distEstrada, fbm } from './mapa.js';
 import { barcos, farol, guardaSol, salvaVidas } from './orla.js';
 import { bosque } from './arvores.js';
 import { MATERIAL } from './materiais.js';
@@ -69,17 +71,25 @@ function terreno(m) {
 // estradas e pontes: pista com calçada, guarda-corpo e pilares onde passa sobre a água
 function estradas(cena, m, g) {
   const c = { c: 0x9a978e, m: M.concreto }, fe = { c: 0xb9bdbc, m: M.metal };
-  for (const { fina: p } of ESTRADAS) {
+  for (const { fina: p, y: alt } of ESTRADAS) {
     const n = p.length, V = [], E = [], I = [], A = p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; }); // A: para a direita de quem segue
-    p.forEach(([x, z], i) => { for (const [l, y] of [[-13.2, -1.4], [-12.2, 0.03], [12.2, 0.03], [13.2, -1.4]]) { V.push(x + A[i][0] * l, y, z + A[i][1] * l); E.push(l, i * 8); } });
+    p.forEach(([x, z], i) => { for (const [l, y] of [[-13.2, -1.4], [-12.2, 0.03], [12.2, 0.03], [13.2, -1.4]]) { V.push(x + A[i][0] * l, y < 0 && terra(x, z) > 4 ? y : y + alt[i], z + A[i][1] * l); E.push(l, i * 8); } });
     for (let i = 1; i < n - 1; i++) for (let k = 0; k < 3; k++) { const a = i * 4 + k; I.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
     const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(V, 3)); o.setAttribute('aE', new T.Float32BufferAttribute(E, 2)); o.setIndex(I); o.computeVertexNormals(); const e = new T.Mesh(o, m); e.receiveShadow = true; cena.add(e);
     for (let i = 1; i < n - 1; i++) {
-      const [x, z] = p[i]; if (terra(x + A[i][0] * 13, z + A[i][1] * 13) > 9 && terra(x - A[i][0] * 13, z - A[i][1] * 13) > 9) continue;
-      for (const s of [-12, 12]) { const q = p[i + 1], a = [x + A[i][0] * s, 0, z + A[i][1] * s], b = [q[0] + A[i + 1][0] * s, 0, q[1] + A[i + 1][1] * s], em = (v, y) => [v[0], y, v[2]]; g.barra(em(a, 0.3), em(b, 0.3), 0.5, c); g.barra(em(a, 0.95), em(b, 0.95), 0.09, fe); g.caixa(0.09, 0.6, 0.09, a[0], 0.4, a[2], fe); }
-      if (i % 3 === 0) { const h = Math.atan2(-A[i][1], A[i][0]); g.caixa(23, 0.9, 1.6, x, -1.5, z, c, h); for (const s of [-8, 8]) g.cil(0.75, 9, x + A[i][0] * s, -10.4, z + A[i][1] * s, c, 0.75, 12); }
+      const [x, z] = p[i]; if (alt[i] < 0.3 && terra(x + A[i][0] * 13, z + A[i][1] * 13) > 9 && terra(x - A[i][0] * 13, z - A[i][1] * 13) > 9) continue;
+      for (const s of [-12, 12]) { const q = p[i + 1], a = [x + A[i][0] * s, 0, z + A[i][1] * s], b = [q[0] + A[i + 1][0] * s, 0, q[1] + A[i + 1][1] * s], em = (v, y) => [v[0], y + (v === a ? alt[i] : alt[i + 1]), v[2]]; g.barra(em(a, 0.3), em(b, 0.3), 0.5, c); g.barra(em(a, 0.95), em(b, 0.95), 0.09, fe); g.caixa(0.09, 0.6, 0.09, a[0], 0.4 + alt[i], a[2], fe); }
+      // viga por baixo da pista
+      { const q = p[i + 1], A2 = A[i + 1], P = (o, B, l, y) => [o[0] + B[0] * l, y, o[1] + B[1] * l]; g.quad(P(p[i], A[i], 13.2, alt[i] - 1.4), P(p[i], A[i], -13.2, alt[i] - 1.4), P(q, A2, -13.2, alt[i + 1] - 1.4), P(q, A2, 13.2, alt[i + 1] - 1.4), c); g.quad(P(p[i], A[i], -13.2, alt[i] - 1.4), P(p[i], A[i], 13.2, alt[i] - 1.4), P(q, A2, 13.2, alt[i + 1] - 1.4), P(q, A2, -13.2, alt[i + 1] - 1.4), c); }
+      if (i % 3 === 0 && terra(x, z) < 4) { const h = Math.atan2(-A[i][1], A[i][0]); g.caixa(23, 0.9, 1.6, x, alt[i] - 2.2, z, c, h); }
     }
+    p.forEach(([x, z], i) => { for (const [a, b] of PILARES) if (Math.hypot(a - x, b - z) < 8.1) g.cil(0.75, 8.6 + alt[i], a, -10.4, b, c, 0.75, 14); });
   }
+}
+// píer de tábuas sobre estacas, com os jet skis ao lado
+function pieres(g) {
+  const t = [{ c: 0xa98a63, m: M.madeira }, { c: 0x957650, m: M.madeira }], e = { c: 0x6b553c, m: M.madeira }, br = { c: 0xe9e4d6, m: M.liso };
+  for (const { x, z, g: a, L } of PIERES) { const c = Math.cos(a), s = -Math.sin(a), P = (d, l) => [x + c * d - s * l, z + s * d + c * l]; for (let i = 0; i < L / 0.5; i++) { const [u, v] = P(i * 0.5 + 0.25, 0); g.caixa(0.46, 0.09, 3, u, TABUA - 0.09, v, t[i % 3 ? 0 : 1], a); } for (const l of [-1.3, 1.3]) { const [u, v] = P(L / 2, l); g.caixa(L, 0.2, 0.16, u, TABUA - 0.29, v, e, a); for (let d = 1; d <= L; d += 5.5) { const [u, v] = P(d, l * 1.14); g.cil(0.14, 6.4, u, -5.6, v, e, 0.14, 8); g.cil(0.16, 0.1, u, 0.8, v, br, 0.16, 8); } } }
 }
 
 // palmeira com folhas arqueadas
@@ -152,6 +162,8 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
   g.quad([KO, -12, 0], [KL, -12, 0], [KL, 0.02, 0], [KO, 0.02, 0], conc); g.quad([KL, -12, 0], [KL, -12, -45], [KL, 0.02, -45], [KL, 0.02, 0], conc); g.quad([KO, -12, -45], [KO, -12, 0], [KO, 0.02, 0], [KO, 0.02, -45], conc);
   g.caixa(KL - KO, 0.35, 0.6, (KO + KL) / 2, 0.02, -0.3, { c: 0xb9a13a, m: M.concreto });
   for (let x = KO + 18; x <= KL - 4; x += 12) { g.caixa(1, 3, 0.7, x, -2.6, 0.35, { c: 0x17181a }); if ((x - KO - 18) % 24 === 0) g.cil(0.28, 0.75, x, 0.02, -1.4, { c: 0x2c2f31 }, 0.36, 10); }
+  // casa comum, ou a que está à venda naquele terreno
+  const residencia = (g, x, z, q) => { const v = CASAS.find(c => c.tipo && Math.abs(c.x - x) < 1 && Math.abs(c.z - z) < 1), s = Math.floor(r() * 4); for (const l of poeCasa(g, v?.tipo || COMUNS[s], x, z, v?.quarto ?? q, r)) barra(...l); };
   // prédios da cidade: tudo que não é ponto comercial do jogo
   const ocupado = new Set(LOTES.map(l => [l.c, l.r, l.lx, l.lz].join())), arv = [], bancos = [], lixo = [], pontos = [], bancas = [], hidr = [], sacos = [], caixas = [], mesas = [], vasos = [], barreiras = [];
   for (let c = 0; c < NC; c++) for (let l = 0; l < NL; l++) {
@@ -168,7 +180,7 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
     for (const a of [0, 1]) for (const b of [0, 1]) {
       if (ocupado.has([c, l, a, b].join()) || (t === 'casa' && a)) continue;
       const x = t === 'casa' ? CASA.x : X + (a ? 15.5 : -15.5), z = Z + (b ? -14 : 14), gi = b ? -1 : 1;
-      if (t === 'casas') for (const k of [-7.6, 7.6]) for (const s of casa(G, x + k, z, r, gi)) barra(...s); else barra(...torre(G, x, z, r, centro));
+      if (t === 'casas') for (const k of [-7.6, 7.6]) residencia(G, x + k, z, b ? 2 : 0); else barra(...torre(G, x, z, r, centro));
     }
   }
   corretora(geo(CENTRO.x, CENTRO.z), CENTRO.x, CENTRO.z); barra(CENTRO.x - 18, CENTRO.x + 18, CENTRO.z - 22, CENTRO.z - 4.4); barra(CENTRO.x - 11, CENTRO.x + 11, CENTRO.z + 14.5, CENTRO.z + 21.5, 0.8);
@@ -199,9 +211,9 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
   const pos = [], pocas = [];
   for (const z of ZS) for (let x = -742; x <= 1062; x += 40) for (const s of [-1, 1]) { const X = x + (s > 0 ? 12 : -6); if (Math.abs(((X + 800) % 80) - 40) < 9 || distCidade(X, z + s * 11) > 0.5) continue; pos.push([X, 0.15, z + s * 9.8, s > 0 ? Math.PI : 0]); pocas.push([X, z + s * 7.2]); }
   for (const x of XS) for (let l = 0; l < NL; l++) for (const s of [-1, 1]) { if (distCidade(x + s * 7, ZS[l] - 40) > 0.5) continue; pos.push([x + s * 6.8, 0.15, ZS[l] - 40 + s * 12, s > 0 ? -Math.PI / 2 : Math.PI / 2]); pocas.push([x + s * 4.2, ZS[l] - 40 + s * 12]); }
-  for (const { fina: p } of ESTRADAS) for (let i = 4, s = 1; i < p.length - 3; i += 5, s = -s) { const u = p[i + 1][0] - p[i - 1][0], v = p[i + 1][1] - p[i - 1][1], L = Math.hypot(u, v), a = -v / L * s, b = u / L * s, x = p[i][0], z = p[i][1]; pos.push([x + a * 11, 0.02, z + b * 11, Math.atan2(-a, -b)]); pocas.push([x + a * 8, z + b * 8]); }
+  for (const { fina: p, y: alt } of ESTRADAS) for (let i = 4, s = 1; i < p.length - 3; i += 5, s = -s) { const u = p[i + 1][0] - p[i - 1][0], v = p[i + 1][1] - p[i - 1][1], L = Math.hypot(u, v), a = -v / L * s, b = u / L * s, x = p[i][0], z = p[i][1]; pos.push([x + a * 11, 0.02 + alt[i], z + b * 11, Math.atan2(-a, -b)]); pocas.push([x + a * 8, z + b * 8, alt[i]]); }
   for (let x = -740; x <= 370; x += 55) { pos.push([x, 0.02, -17.5, 0]); pocas.push([x, -15]); }
-  cena.add(...porSetor(po.fim(), pos)); cena.add(fora.pocas = luzes(pocas.map(([x, z]) => [x, 0.17, z, 0, 19, 19]), [1, 0.74, 0.48], 0.105));
+  cena.add(...porSetor(po.fim(), pos)); cena.add(fora.pocas = luzes(pocas.map(([x, z, y = 0]) => [x, 0.17 + y, z, 0, 19, 19]), [1, 0.74, 0.48], 0.105));
 
   // vegetação: mata nos morros, árvores nas calçadas e nos lotes vagos, palmeiras na orla
   const mF = folha(tex, 'folha');
@@ -229,7 +241,7 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
     const s = 0.95 + r() * 1.1; longe.push([x, h - 0.3, z, r() * 6, tom(), s]);
   }
   // palmeiras: fila na avenida da praia, orla da baía, ilhas e beira das lagoas
-  const palmeira = (x, z, k = 1) => { const t = terra(x, z), c = distCidade(x, z), e = distEstrada(x, z); if (t > 7 && c > 1 && e > 13.5 && altura(x, z) < 3) palm.push([x, altura(x, z) - 0.2, z, r() * 6, null, (0.85 + r() * 0.5) * k]); };
+  const palmeira = (x, z, k = 1) => { if (CASAS.some(c => Math.hypot(c.x - x, c.z - z) < 25)) return; const t = terra(x, z), c = distCidade(x, z), e = distEstrada(x, z); if (t > 7 && c > 1 && e > 13.5 && altura(x, z) < 3) palm.push([x, altura(x, z) - 0.2, z, r() * 6, null, (0.85 + r() * 0.5) * k]); };
   for (let z = -60; z > -930; z -= 11) palmeira(1093 + r() * 1.5, z, 1.15); for (let i = 0; i < 90; i++) palmeira(1098 + r() * 26, -20 - r() * 900); for (let z = -60; z > -930; z -= 13) palmeira(374 + r() * 12, z, 1.1);
   for (let z = -60; z > -850; z -= 15) palmeira(655 - r() * 14, z); for (const [a, b, u, v, ] of ILHAS) for (let i = 0; i < 26; i++) { const g = r() * 6.283, d = r() ** 0.5 * 0.86; palmeira(a + Math.cos(g) * u * d, b + Math.sin(g) * v * d); }
   for (let i = 0; i < 150; i++) palmeira(-1300 + r() * 520, -20 - r() * 900);
@@ -239,18 +251,23 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
   for (let z = -70; z > -900; z -= 9) for (const x of [1122, 1133, 1144]) { const a = x + r() * 5, b = z + r() * 4; if (r() < 0.5 || terra(a, b) < 12) continue; sol.push([a, altura(a, b), b, r() * 6, cores[Math.floor(r() * 6)]]); if (r() < 0.5) fora.banhistas.push([a + 1.6, altura(a, b), b + 1, r() * 6]); }
   for (let z = -130; z > -850; z -= 160) { const y = altura(1152, z); posto.push([1152, y - 0.3, z, 0, cores[-z / 10 % 6 | 0]]); barra(1150, 1154, z - 2, z + 2, 5); }
   cena.add(...porSetor(guardaSol(), sol), ...porSetor(salvaVidas(), posto));
-  const vila = (x, z, giro) => { const G = geo(x, z); G.caixa(15.4, 1.3, 27, x, -1.15, z, conc); for (const s of casa(G, x, z, r, giro)) barra(...s); };
+  const vila = (x, z, giro) => { const G = geo(x, z); G.caixa(15.4, 1.3, 27, x, -1.15, z, conc); residencia(G, x, z, giro > 0 ? 0 : 2); };
+  for (const { tipo, x, z } of CASAS) if (tipo === 'vila' || tipo === 'mansao') { const G = geo(x, z); G.caixa(tipo === 'vila' ? 36 : 34, 1.3, tipo === 'vila' ? 28 : 36, x, -1.15, z, conc); residencia(G, x, z); }
   for (const s of [-1, 1]) { for (const x of [482, 498, 514, 530, 546]) vila(x, -530 + s * 27, -s); for (const x of [655, 671, 687, 703]) vila(x, 583 + s * 27, -s); }
   { const [x, z] = FAROL, y = altura(x, z - 24); const f = farol().malha(); f.position.set(x, y - 0.1, z - 24); cena.add(f); barra(x - 3, x + 3, z - 27, z - 21, 30); }
-  fora.barcos = barcos(r, modelos).flatMap(([a, b, l]) => { const A = porSetor(a, l, lataria(), 160); return a === b ? (cena.add(...A), []) : porSetor(b, l, lataria(), 160).map((o, i) => (cena.add(A[i], o), [A[i], o])); });
+  fora.cascos = []; fora.barcos = barcos(r, modelos).flatMap(([a, b, l]) => { a.computeBoundingBox(); const m = a.boundingBox; for (const [x, , z, g] of l) fora.cascos.push([x, z, g, (m.max.x - m.min.x) / 2 - 1, (m.max.z - m.min.z) / 2 - 0.2]); const A = porSetor(a, l, lataria(), 160); return a === b ? (cena.add(...A), []) : porSetor(b, l, lataria(), 160).map((o, i) => (cena.add(A[i], o), [A[i], o])); });
+  { const G = new Geo(); pieres(G); cena.add(G.malha()); }
   for (const k in geos) cena.add(geos[k].malha());
+  cena.add(letreiros());
   const tp = new Geo(); { let a = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const b = [0.5 * (i / 5) ** 2, i * 1.55, 0]; tp.barra(a, b, 0.34 - i * 0.025, { c: 0x6b5a47, m: M.madeira }); a = b; } }
   const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); fr.frustumCulled = false; cena.add(fr, ...porSetor(tp.fim(), palm));
   // de perto, árvore inteira; de longe, três fotos dela cruzadas
   const { cheia, foto } = bosque(arvores, tex), tres = l => [0, 1, 2].map(k => l.filter((_, i) => i % 3 === k)); fora.lod = [];
   tres(longe).forEach((l, k) => { const o = copias(foto[k].geo, l, foto[k].mat); o.castShadow = false; o.frustumCulled = false; cena.add(o); });
   tres(perto).forEach((l, k) => { const [A, B] = cheia[k].map(([g, m]) => porSetor(g, l, m, 120)), D = porSetor(foto[k].geo, l, foto[k].mat, 120); D.forEach(o => o.castShadow = false); cena.add(...A, ...B, ...D); A.forEach((a, i) => fora.lod.push([a, B[i], D[i], a.boundingSphere])); });
-  fora.atualiza = cam => { for (const [a, b] of fora.barcos) { a.visible = cam.position.distanceTo(b.boundingSphere.center) < b.boundingSphere.radius + 40; b.visible = !a.visible; } for (const o of fora.miudos) o.visible = cam.position.distanceTo(o.boundingSphere.center) < o.boundingSphere.radius + 35; for (const [a, b, d, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + q.bosque; a.visible = b.visible = p; d.visible = !p; } };
+  const bM = new T.Matrix4(), bO = new T.Object3D(); bO.rotation.order = 'YZX';
+  fora.atualiza = (cam, t) => { for (const par of fora.barcos) for (const o of par) if (o.visible && cam.position.distanceTo(o.boundingSphere.center) < o.boundingSphere.radius + 220) { o.base ??= o.instanceMatrix.array.slice(); for (let i = 0; i < o.count; i++) { bM.fromArray(o.base, i * 16); const x = o.base[i * 16 + 12], z = o.base[i * 16 + 14], c = o.base[i * 16], s = o.base[i * 16 + 2], h = [[c * 4, s * 4], [-c * 4, -s * 4], [-s * 1.5, c * 1.5], [s * 1.5, -c * 1.5]].map(([a, b]) => onda(x + a, z + b, t)); bO.position.set(x, (h[0] + h[1] + h[2] + h[3]) / 4 - 0.1, z); bO.rotation.set(Math.atan2(h[3] - h[2], 3), Math.atan2(-s, c), Math.atan2(h[0] - h[1], 8)); bO.updateMatrix(); o.setMatrixAt(i, bO.matrix); } o.instanceMatrix.needsUpdate = true; }
+    for (const [a, b] of fora.barcos) { a.visible = cam.position.distanceTo(b.boundingSphere.center) < b.boundingSphere.radius + 40; b.visible = !a.visible; } for (const o of fora.miudos) o.visible = cam.position.distanceTo(o.boundingSphere.center) < o.boundingSphere.radius + 35; for (const [a, b, d, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + q.bosque; a.visible = b.visible = p; d.visible = !p; } };
   return fora;
 }
 

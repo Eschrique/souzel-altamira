@@ -1,7 +1,7 @@
 // O que dá vida à beira d'água: barracas, postos de salva-vidas, barcos e farol
 import * as T from './vendor/three.module.min.js';
 import { Geo, M } from './geo.js';
-import { NIVEL, terra, distEstrada } from './mapa.js';
+import { NIVEL, PIERES, terra, distEstrada } from './mapa.js';
 
 const br = { c: 0xeae6da, m: M.liso }, pau = { c: 0x7a5a3a, m: M.madeira };
 export const guardaSol = () => { const g = new Geo().cil(0.03, 2.2, 0, 0, 0, br, 0.03, 6).cil(1.35, 0.42, 0, 1.95, 0, { c: 0xffffff, inst: 1 }, 0.05, 10); g.caixa(0.75, 0.03, 1.8, 0.9, 0.02, 0.1, { c: 0xffffff, inst: 1 }); g.caixa(0.6, 0.3, 1.5, -0.9, 0.06, 0, br); return g.fim(); };
@@ -63,6 +63,6 @@ function iate() {
 // [perto, longe, lista] de cada barco, espalhados na baía e em volta das ilhas, fora do caminho dos navios. Veleiro e iate são desenhados aqui; os outros são modelos
 export function barcos(r, modelos) {
   const g = [...Object.values(modelos).map(d => d.lods.map(l => l.translate(0, 0.1, 0))), [veleiro()], [iate()]], l = g.map(() => []), cor = [0xeae6da, 0xb9402c, 0x24506e, 0x2f7f78, 0xe0b04a, 0x14181c]; let n = 0;
-  for (let i = 0; i < 1500 && n < 95; i++) { const x = 380 + r() * 900, z = -1050 + r() * 1850, t = terra(x, z), k = r() < 0.72 ? Math.floor(r() * 4) : r() < 0.6 ? 4 : 5; if (t > -11 - Math.max(0, k - 3) * 4 || t < -120 || distEstrada(x, z) < 32) continue; n++; l[k].push([x, NIVEL - 0.1, z, r() * 6.283, cor[Math.floor(r() * 6)]]); }
+  for (let i = 0; i < 1500 && n < 95; i++) { const x = 380 + r() * 900, z = -1050 + r() * 1850, t = terra(x, z), k = r() < 0.72 ? Math.floor(r() * 4) : r() < 0.6 ? 4 : 5; if (t > -11 - Math.max(0, k - 3) * 4 || t < -120 || distEstrada(x, z) < 32 || PIERES.some(p => Math.hypot(p.px - x, p.pz - z) < 45)) continue; n++; l[k].push([x, NIVEL - 0.1, z, r() * 6.283, cor[Math.floor(r() * 6)]]); }
   return g.map(([a, b = a], k) => [a, b, l[k]]);
 }

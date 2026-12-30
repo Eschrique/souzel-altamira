@@ -1,5 +1,7 @@
-// Desenho dos prédios: casco das lojas em que se entra, torres, casas e o que vai no telhado
-import { M } from './geo.js';
+// Desenho dos prédios: casco das lojas em que se entra, torres, hotéis, letreiros e o que vai no telhado
+import * as T from './vendor/three.module.min.js';
+import { gancho } from './ceu.js';
+import { M, copias } from './geo.js';
 
 const conc = { c: 0x8d8b85, m: M.concreto }, teto = { c: 0x7b7973, m: M.concreto };
 const REBOCO = [0xc9bda3, 0xb7b1a4, 0xd3ccbc, 0xa9b0aa, 0xc2a48c, 0xb9a27f, 0x9aa5a8, 0xd9d2c0, 0xf0e9da, 0xe8d3bd, 0xd5e0da, 0xefe6d2, 0xe3c3ae, 0xc5d6d8], TIJOLO = [0x8c4a36, 0x7a4334, 0x9a5a40, 0x6f4a3c];
@@ -46,6 +48,7 @@ export function torre(g, x, z, r, fator, giro = 1) {
   g.caixa(w + 2.4, 4.2, d + 2.4, x, 0.2, z, { c: 0x4a4d4c, m: M.vitrine, topo: teto });
   for (const s of [-1, 1]) { for (let k = 0; k <= 4; k++) { const cx = x - w / 2 - 0.9 + k * (w + 1.8) / 4; g.caixa(0.7, 4.3, 0.7, cx, 0.2, z + s * (d / 2 + 1.1), { c: est === 1 ? 0xa79f8e : 0x6d6c67, m: M.reboco }); } }
   g.caixa(w + 3, 0.75, d + 3, x, 3.95, z, { c: pega([0x2a2d2e, 0x5b5a55, 0x7a3a28, 0x34506a, 0x8c8779], r), m: M.reboco, topo: teto }); g.caixa(w + 4.6, 0.14, d + 4.6, x, 3.82, z, { c: 0x55585a, m: M.metal });
+  for (const s of [-1, 1]) for (const k of [-1, 1]) letreiro(LOJAS, r, x + k * w * 0.26, 4.33, z + s * (d / 2 + 1.53), s > 0 ? 0 : Math.PI, 5.2, 0.62); // nomes das lojas do térreo
   let alt = 0, W = w, D = d;
   if (est === 4) { // recuos sucessivos, à moda dos anos 30
     for (const f of [1, 0.8, 0.58]) { const k = Math.max(2, Math.round(n / 3)); W = w * f; D = d * f; alt += andares(g, k, W, D, x, y + alt, z, r, 1, c); g.caixa(W + 0.7, 0.5, D + 0.7, x, y + alt - 0.3, z, { c: 0xbdb5a3, m: M.reboco, topo: teto }); }
@@ -60,30 +63,33 @@ export function torre(g, x, z, r, fator, giro = 1) {
 }
 
 // hotel da avenida da praia: baixo, em cor clara, com faixas, quina de vidro, torre central e néon. A frente olha para o mar, em +x
-const NEON = [0xff5f7e, 0x4fd6e0, 0xffb347, 0x9a7bff, 0x63e39a], CLARAS = [0xe9b9a6, 0xa9d0c6, 0xefe0b6, 0xb9cfe4, 0xe7c3cf, 0xf0ebdd, 0xcfe0b8];
-export function hotel(g, x, z, r) {
-  const d = 17.5, w = 38 + r() * 8, n = 3 + Math.floor(r() * 5), h = 3.3, X = x + 31 - w / 2 - 4, c = pega(CLARAS, r), alt = 4.4 + n * h, f = X + w / 2, br = { c: 0xf1ede2, m: M.reboco }, ne = { c: pega(NEON, r), m: M.luz }, p = { c, m: M.reboco, topo: teto };
-  g.caixa(62, 0.1, 20, x, 0.13, z, conc); g.caixa(w - 0.6, 4.2, d - 0.6, X, 0.2, z, { c: 0x4a4d4c, m: M.vitrine, topo: teto }); g.caixa(w, n * h, d, X, 4.4, z, { c, m: M.janelas, topo: teto });
-  for (let k = 0; k <= n; k++) { g.caixa(w + 1.1, 0.22, d + 0.5, X, 4.3 + k * h, z, br); if (k < n) for (const s of [-1, 1]) g.caixa(1.3, 0.12, d * 0.36, f + 0.6, 4.4 + k * h + 2.6, z + s * d * 0.29, br); }
-  g.caixa(1.5, alt + 2.6, 3.4, f + 0.35, 0.2, z, p); for (const s of [-0.9, 0, 0.9]) g.caixa(0.5, alt + 3.8 - Math.abs(s) * 1.2, 0.35, f + 1.1, 0.2, z + s, br);
-  for (const s of [-1.45, 1.45]) g.caixa(0.1, alt - 2.4, 0.1, f + 1.15, 4.6, z + s, ne); g.caixa(0.1, 0.1, d + 0.3, f + 0.62, 4.62, z, ne); g.caixa(0.1, 0.1, d + 0.3, f + 0.62, alt + 0.02, z, ne);
-  g.caixa(4.2, 0.3, d * 0.8, f + 2.1, 3.7, z, br); for (const s of [-1, 1]) for (const k of [0.16, 0.38]) g.cil(0.16, 3.5, f + 3.9, 0.2, z + s * d * k, br, 0.16, 10);
-  cobertura(g, w, d, X, alt + 0.1, z, r, c);
-  return [X - w / 2, f + 1.2, z - d / 2, z + d / 2];
+// nomes inventados. A lista é preenchida enquanto a cidade é montada e desenhada de uma vez em letreiros()
+const HOTEIS = ['Hotel Coral', 'Marlim', 'Hotel Atlântida', 'Brisa Sul', 'Hotel Flamingo', 'Maresia', 'Hotel Alvorada', 'Copa Palace'], LOJAS = ['Padaria Aurora', 'Ótica Central', 'Banca do Porto', 'Livros & Cia', 'Tecidos Rainha', 'Café Mirante', 'Relojoaria Sol', 'Discos Maré', 'Sapataria Veloz', 'Casa das Tintas', 'Bazar Oriente', 'Farol Turismo', 'Barbearia Norte', 'Doces da Vovó', 'Foto Relâmpago', 'Chaveiro 24 h', 'Lavanderia Neve', 'Flora Jardim', 'Papelaria Lápis', 'Som & Imagem', 'Pastelaria Cais', 'Moda Litoral', 'Empório Serra', 'Bicicletas Ladeira'], NOMES = [...HOTEIS, ...LOJAS];
+const LETREIROS = [], letreiro = (l, r, x, y, z, giro, w, h, c) => LETREIROS.push([x, y, z, giro, w, h, NOMES.indexOf(pega(l, r)), c]);
+// um desenho só: cada placa mostra um pedaço da mesma folha de nomes. Hotéis são letras soltas de néon; lojas têm fundo
+export function letreiros() {
+  const c = document.createElement('canvas'), W = 1024, H = 128; c.width = W * 2; c.height = H * 16; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
+  NOMES.forEach((n, i) => { const X = (i >> 4) * W, Y = (i & 15) * H, hot = i < HOTEIS.length; if (!hot) { x.fillStyle = ['#17303a', '#5a1f1c', '#efe9da', '#1f3d2c', '#23242a', '#c9923a'][i % 6]; x.fillRect(X, Y, W, H); } let t = 104; do x.font = `${hot ? 'italic 700' : '650'} ${t -= 4}px Sofia, sans-serif`; while (x.measureText(n).width > W * 0.92); x.fillStyle = hot ? '#fff' : i % 6 === 2 || i % 6 === 5 ? '#1c1e1d' : '#f6f0e0'; x.fillText(n, X + W / 2, Y + H * 0.54); });
+  const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; const m = new T.MeshStandardMaterial({ map, roughness: 0.5, alphaTest: 0.4, side: T.DoubleSide });
+  gancho(m, 'letreiros', sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aL;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=vMapUv*vec2(.5,.0625)+aL;'); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*(.05+1.6*uNoite);'); });
+  const l = LETREIROS.splice(0), o = copias(new T.PlaneGeometry(1, 1), l.map(([x, y, z, g, w, h, , c]) => [x, y, z, g, c ?? 0xffffff, [w, h, 1]]), m); o.geometry.setAttribute('aL', new T.InstancedBufferAttribute(Float32Array.from(l.flatMap(q => [(q[6] >> 4) * 0.5, 1 - ((q[6] & 15) + 1) / 16])), 2)); o.castShadow = false; o.frustumCulled = false; return o;
 }
-
-export function casa(g, x, z, r, giro) {
-  const w = 10 + r() * 3, d = 9 + r() * 3, dois = r() > 0.55, h = dois ? 6.4 : 3.3, c = pega([0xd2c3a3, 0xb9c1b3, 0xc9a48a, 0xd8d3c6, 0x9fb0b5, 0xc0966a, 0xa8b59a], r), telha = { c: pega([0xa8553a, 0x8f4a35, 0x9c5f45], r), m: M.telha }, f = z + giro * d / 2;
-  g.galpao(w, h, d, 2, x, 0.16, z, { c, m: M.janelas }, telha);
-  // varanda na frente, porta, degrau, muro, portão e caixa d'água
-  g.caixa(w * 0.62, 0.16, 2.6, x - w * 0.14, 0.16, f + giro * 1.3, { c: 0x9a8f80, m: M.piso }); for (const k of [-1, 1]) g.caixa(0.24, 2.7, 0.24, x - w * 0.14 + k * w * 0.29, 0.3, f + giro * 2.4, { c: 0xe0dccf, m: M.reboco });
-  { const a = x - w * 0.47, b = x + w * 0.19, y0 = 2.9, y1 = 3.6, z0 = f + giro * 2.9, z1 = f - giro * 0.05, q = [[a, y0, z0], [b, y0, z0], [b, y1, z1], [a, y1, z1]]; if (giro > 0) { g.quad(...q, telha); g.quad(q[1], q[0], q[3], q[2], telha); } else { g.quad(q[1], q[0], q[3], q[2], telha); g.quad(...q, telha); } }
-  g.caixa(1.1, 2.2, 0.14, x - w * 0.14, 0.3, f + giro * 0.05, { c: 0x4a2f20, m: M.madeira });
-  if (dois) { g.caixa(w * 0.5, 0.16, 1.3, x + w * 0.2, 3.45, f + giro * 0.65, conc); g.caixa(w * 0.5, 0.9, 0.08, x + w * 0.2, 3.6, f + giro * 1.28, { c: 0x3a3f41, m: M.metal }); }
-  g.cil(0.6, 0.9, x + w * 0.25, h + 1.2, z - giro * 1.5, { c: 0x2f6c9c }, 0.66, 12);
-  for (const s of [-1, 1]) g.caixa(0.16, 1.7, 26, x + s * 7.55, 0.16, z, { c: 0xb5ad9b, m: M.reboco }); const mf = z + giro * 13.2;
-  g.caixa(8.6, 1.7, 0.18, x - 3.2, 0.16, mf, { c, m: M.reboco }); g.caixa(3, 1.75, 0.08, x + 2.7, 0.16, mf, { c: 0x3b4043, m: M.metal }); g.caixa(3.1, 1.7, 0.18, x + 5.9, 0.16, mf, { c, m: M.reboco });
-  return [[x - w / 2, x + w / 2, z - d / 2, z + d / 2, 6], [x - 7.6, x + 7.6, mf - 0.1, mf + 0.1, 1.7]];
+const FORTES = [0xe58f7b, 0x4f9aa8, 0xd97f8c, 0xe3a05c, 0x5fae9a, 0x8a7fc0], NEON = [0xff5f7e, 0x4fd6e0, 0xffb347, 0x9a7bff, 0x63e39a], CLARAS = [0xe9b9a6, 0xa9d0c6, 0xefe0b6, 0xb9cfe4, 0xe7c3cf, 0xf0ebdd, 0xcfe0b8];
+export function hotel(g, x, z, r) {
+  const d = 17.5, w = 38 + r() * 8, n = 3 + Math.floor(r() * 5), h = 3.3, X = x + 31 - w / 2 - 4, c = pega(CLARAS, r), alt = 4.4 + n * h, f = X + w / 2, br = { c: 0xf6f2e8, m: M.reboco }, cn = pega(NEON, r), ne = { c: cn, m: M.luz }, p = { c, m: M.reboco, topo: teto }, q = { c: pega(FORTES, r), m: M.reboco }, vi = { c: 0x4d6468, m: M.vidro }, gu = { c: 0xa9ccd0 }, R = 3.2;
+  g.caixa(62, 0.1, 20, x, 0.13, z, conc); g.caixa(w - 0.6, 4.2, d - 0.6, X, 0.2, z, { c: 0x4a4d4c, m: M.vitrine, topo: teto }); g.caixa(w, n * h, d, X, 4.4, z, { c, m: M.janelas, topo: teto });
+  // varandas de quina redonda dos dois lados da torre central, com porta de vidro
+  for (let k = 0; k <= n; k++) {
+    const y = 4.3 + k * h; g.caixa(w + 0.5, 0.22, d + 0.5, X, y, z, br); if (k < n) g.caixa(w + 0.12, 0.3, d + 0.12, X, y + 0.24, z, q);
+    for (const s of [-1, 1]) { const zz = z + s * (d / 2 - R + 0.4), L = d / 2 - R - 1.6, zm = z + s * (1.9 + L / 2); g.cil(R, 0.22, f - 1.1, y, zz, br, R, 30); g.caixa(R - 1.1, 0.22, L, f + (R - 1.1) / 2, y, zm, br); if (k === n) continue; g.junta(new T.CylinderGeometry(R - 0.1, R - 0.1, 0.95, 22, 1, true, s > 0 ? 0 : Math.PI / 2, Math.PI / 2), f - 1.1, y + 0.7, zz, gu); g.caixa(0.05, 0.95, L + 0.3, f + R - 1.2, y + 0.22, zm, gu); g.caixa(0.09, 0.06, L + 0.3, f + R - 1.2, y + 1.17, zm, { c: 0xdfe3e2, m: M.metal }); g.quad([f + 0.04, y + 0.24, zm + L / 2], [f + 0.04, y + 0.24, zm - L / 2], [f + 0.04, y + 2.9, zm - L / 2], [f + 0.04, y + 2.9, zm + L / 2], vi, Math.round(L / 1.6) * 1.6, 3.4); }
+  }
+  g.caixa(1.9, alt + 2.6, 3.4, f + 0.5, 0.2, z, p); for (const s of [-1.1, 0, 1.1]) g.caixa(0.5, alt + 4.4 - Math.abs(s) * 1.4, 0.4, f + 1.5, 0.2, z + s, s ? br : q);
+  for (const s of [-1.75, 1.75]) g.caixa(0.1, alt - 1.4, 0.1, f + 1.5, 4.6, z + s, ne); for (const y of [4.62, alt + 0.02]) g.caixa(0.1, 0.1, d + 0.3, f + 0.36, y, z, ne);
+  // térreo: marquise sobre colunas e toldos
+  g.caixa(4.2, 0.3, d * 0.86, f + 2.1, 3.7, z, br); g.caixa(0.08, 0.12, d * 0.86, f + 4.2, 3.8, z, ne); for (const s of [-1, 1]) for (const k of [0.16, 0.38]) g.cil(0.2, 3.5, f + 3.9, 0.2, z + s * d * k, br, 0.17, 14);
+  letreiro(HOTEIS, r, f - 1.2, alt + 1.5, z, Math.PI / 2, 11, 1.7, cn);
+  cobertura(g, w, d, X, alt + 0.1, z, r, c);
+  return [X - w / 2, f + 1.6, z - d / 2, z + d / 2];
 }
 
 // Casco de loja: 29,6 por 19,5 m, frente aberta em z=11,5; aberto=false fecha com portas de enrolar

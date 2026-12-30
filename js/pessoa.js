@@ -4,7 +4,7 @@ import * as T from './vendor/three.module.min.js';
 import { gancho } from './ceu.js';
 
 export const UNIFORME = { restaurante: [15, 15, 7], cafeteria: [15, 0, 8], farmacia: [16, 17], clinica: [17, 16], petshop: [16, 14, 13], armazem: [18, 1], fabrica: [18, 4], autopecas: [18, 2], ferragens: [18, 0], academia: [12, 14], advocacia: [5, 11], hotel: [5, 11, 0], agencia: [3, 13, 5] };
-const CIVIS = 15, PASSOS = ['anda', 'rapido', 'corre', 'pique'], CLIPES = ['para', ...PASSOS, 'atende', 'senta', 'conversa'];
+const CIVIS = 15, PASSOS = ['anda', 'rapido', 'corre', 'pique'], CLIPES = ['para', ...PASSOS, 'atende', 'senta', 'conversa', 'pilota', 'nada', 'boia'];
 const sorteio = (s, k) => { const v = Math.sin(s * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 export const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -13,17 +13,42 @@ mat4 osso(float b,float l){float y=l/uO.y,x=b*3.;vec4 p=texture2D(tO,vec2((x+.5)
 mat4 quadro(float l){return osso(aSI.x,l)*aSW.x+osso(aSI.y,l)*aSW.y+osso(aSI.z,l)*aSW.z+osso(aSI.w,l)*aSW.w;}
 mat4 corpo(){mat4 a=iF.z<.995?quadro(iF.x):mat4(0.);if(iF.z>.005){mat4 b=quadro(iF.y);a=iF.z<.995?a*(1.-iF.z)+b*iF.z:b;}return a;}`;
 
+// Poses que o estúdio não gravou, montadas osso a osso sobre a pessoa parada: +x é a esquerda dela, y para cima, z para a frente. u vai de 0 a 1 no ciclo
+const TAU = Math.PI * 2, PEDAL = { L: 1, R: -1 };
+export const ASSENTO = { quadril: [0, 0.66, -0.22], mao: [0.33, 0.88, 0.3], pe: [0.3, 0.2, 0.16] }; // no jet ski, a partir da linha d'água
+const POSES = {
+  pilota: { n: 2, fps: 1, raiz: ASSENTO.quadril, torce: { Spine: 0.34, Neck: -0.12 }, alvo: { UpperArm: ASSENTO.mao, Thigh: ASSENTO.pe }, polo: { UpperArm: [0.9, -0.5, -0.3], Thigh: [0.25, 0.7, 1] } },
+  // de bruços o corpo gira para a frente: "para cima" vira a frente do nado e z vira o fundo
+  nada: { n: 40, fps: 24, torce: { Neck: -0.75 }, dir: (o, s, u) => { const a = TAU * (u + (s > 0 ? 0 : 0.5)), c = Math.cos(a), d = Math.sin(a), f = Math.sin(TAU * u * 3 + (s > 0 ? 0 : Math.PI)); return { UpperArm: [s * (0.22 + 0.55 * Math.max(0, -d)), c, d * 0.95], Forearm: [s * (0.05 - 0.15 * Math.max(0, d)), c + 0.25 * Math.max(0, -d), d + 0.45], Thigh: [s * 0.07, -1, f * 0.2], Calf: [s * 0.04, -1, f * 0.22 - 0.16], Foot: [s * 0.05, -1, 0.1] }[o]; } },
+  boia: { n: 60, fps: 24, dir: (o, s, u) => { const c = Math.sin(TAU * u), p = TAU * u * 2 + (s > 0 ? 0 : Math.PI); return { UpperArm: [s * (0.85 + 0.15 * c), -0.45 - 0.12 * c, 0.35 - 0.3 * c], Forearm: [s * (0.75 + 0.5 * c), -0.1 - 0.25 * c, 0.7 - 0.2 * c], Thigh: [s * 0.2, -1, 0.45 + 0.35 * Math.sin(p)], Calf: [s * 0.05, -1, -0.45 + 0.4 * Math.cos(p)] }[o]; } },
+};
+const FILHO = { UpperArm: 'Forearm', Forearm: 'Hand', Thigh: 'Calf', Calf: 'Foot', Foot: 'Toe0' };
+// gira o osso até a direção v do seu filho ficar igual a d
+function vira(M, v, d) {
+  const w = [0, 1, 2].map(i => M[i] * v[0] + M[i + 3] * v[1] + M[i + 6] * v[2]), a = Math.hypot(...w), b = Math.hypot(...d), [x, y, z] = w.map(q => q / a), [p, q, r] = d.map(e => e / b), kx = y * r - z * q, ky = z * p - x * r, kz = x * q - y * p, c = x * p + y * q + z * r, k = 1 / Math.max(1 + c, 1e-4);
+  for (let i = 0; i < 9; i += 3) { const [e, f, g] = [M[i], M[i + 1], M[i + 2]], j = kx * e + ky * f + kz * g; M[i] = c * e + ky * g - kz * f + kx * j * k; M[i + 1] = c * f + kz * e - kx * g + ky * j * k; M[i + 2] = c * g + kx * f - ky * e + kz * j * k; }
+}
+// dois ossos de tamanho a e b, de S até A, com a junta puxada para o polo: devolve as duas direções
+function dobra(S, A, a, b, polo) { const d = A.map((v, i) => v - S[i]), l = Math.hypot(...d), L = Math.min(l, (a + b) * 0.999), u = d.map(v => v / l), x = (a * a - b * b + L * L) / (2 * L), h = Math.sqrt(Math.max(0, a * a - x * x)), e = polo.reduce((m, v, i) => m + v * u[i], 0), p = polo.map((v, i) => v - u[i] * e), n = Math.hypot(...p); return [u.map((v, i) => v * x + p[i] / n * h), u.map((v, i) => v * (L - x) - p[i] / n * h)]; }
+
 // monta a textura de ossos de um modelo: uma linha por quadro, três colunas por osso
 function ossos(D, bin, m, flutua) {
-  const nb = D.pais.length, K = D[m.g], pega = (A, [o, n]) => new A(bin, o, n), bind = pega(Float32Array, m.bind), inv = pega(Float32Array, m.inv), clipe = {}; let H = 0; for (const c of CLIPES) { clipe[c] = { l: H, n: K[c].n, fps: K[c].fps }; H += K[c].n + 1; }
+  const nb = D.pais.length, K = D[m.g], pega = (A, [o, n]) => new A(bin, o, n), bind = pega(Float32Array, m.bind), inv = pega(Float32Array, m.inv), clipe = {}; let H = 0; for (const c of CLIPES) { const { n, fps } = POSES[c] || K[c]; clipe[c] = { l: H, n, fps }; H += n + 1; }
   const W = nb * 3, f = new Float32Array(W * H * 4), M = Array.from({ length: nb }, () => new Float64Array(12)), s = bind[1] / K.base, l = new Float64Array(12);
   const mul = (a, b, o) => { for (let i = 0; i < 3; i++) { const x = a[i], y = a[i + 3], z = a[i + 6]; for (let c = 0; c < 4; c++) o[c * 3 + i] = x * b[c * 3] + y * b[c * 3 + 1] + z * b[c * 3 + 2] + (c === 3 ? a[i + 9] : 0); } };
+  const nome = D.ossos.map(n => n.replace('Bip01_', '')), filho = b => { const [, s, o] = nome[b].match(/^([LR])_(\w+)$/) || []; return FILHO[o] ? [s, o, nome.indexOf(`${s}_${FILHO[o]}`)] : null; }, tam = b => Math.hypot(bind[b * 7], bind[b * 7 + 1], bind[b * 7 + 2]);
+  const ajeita = (P, b, u, feitas) => {
+    const g = P.torce?.[nome[b]]; if (g) { const c = Math.cos(g), s = Math.sin(g), m = M[b]; for (let i = 0; i < 9; i += 3) { const y = m[i + 1], z = m[i + 2]; m[i + 1] = c * y - s * z; m[i + 2] = s * y + c * z; } }
+    const f = filho(b); if (!f) return; const [s, o, h] = f, v = [bind[h * 7], bind[h * 7 + 1], bind[h * 7 + 2]], L = PEDAL[s]; let d;
+    if (P.alvo) { if (P.alvo[o]) { const lado = a => [a[0] * L, a[1], a[2]], q = filho(h)[2]; const r = dobra([M[b][9], M[b][10], M[b][11]], lado(P.alvo[o]), tam(h), tam(q), lado(P.polo[o])); d = r[0]; feitas[h] = r[1]; } else d = feitas[b] ?? (o === 'Foot' ? [L * 0.1, -0.25, 1] : null); } else d = P.dir(o, L, u);
+    if (d) vira(M[b], v, d);
+  };
   for (const c of CLIPES) {
-    const Q = pega(Int16Array, K[c].q), R = pega(Float32Array, K[c].h);
-    for (let k = 0; k <= K[c].n; k++) { const q = k % K[c].n; for (let b = 0; b < nb; b++) {
+    const P = POSES[c], k0 = K[P ? 'para' : c], Q = pega(Int16Array, k0.q), R = pega(Float32Array, k0.h), dobras = {};
+    for (let k = 0; k <= clipe[c].n; k++) { const q = P ? 0 : k % k0.n; for (let b = 0; b < nb; b++) {
       const i = (q * nb + b) * 4; let x = Q[i], y = Q[i + 1], z = Q[i + 2], w = Q[i + 3]; const n = 1 / Math.hypot(x, y, z, w); x *= n; y *= n; z *= n; w *= n;
       l[0] = 1 - 2 * (y * y + z * z); l[1] = 2 * (x * y + z * w); l[2] = 2 * (x * z - y * w); l[3] = 2 * (x * y - z * w); l[4] = 1 - 2 * (x * x + z * z); l[5] = 2 * (y * z + x * w); l[6] = 2 * (x * z + y * w); l[7] = 2 * (y * z - x * w); l[8] = 1 - 2 * (x * x + y * y);
-      if (b) { l[9] = bind[b * 7]; l[10] = bind[b * 7 + 1]; l[11] = bind[b * 7 + 2]; mul(M[D.pais[b]], l, M[b]); } else { l[9] = R[q * 3] * s; l[10] = R[q * 3 + 1] * s; l[11] = R[q * 3 + 2] * s; M[0].set(l); }
+      if (b) { l[9] = bind[b * 7]; l[10] = bind[b * 7 + 1]; l[11] = bind[b * 7 + 2]; mul(M[D.pais[b]], l, M[b]); if (P) ajeita(P, b, k / clipe[c].n, dobras); } else { l[9] = R[q * 3] * s; l[10] = R[q * 3 + 1] * s; l[11] = R[q * 3 + 2] * s; M[0].set(l); if (P?.raiz) { M[0][9] = P.raiz[0]; M[0][10] = P.raiz[1]; M[0][11] = P.raiz[2]; } }
       const o = inv.subarray(b * 12, b * 12 + 12), g = M[b], t = ((clipe[c].l + k) * W + b * 3) * 4;
       for (let r = 0; r < 3; r++) { for (let e = 0; e < 4; e++) f[t + r * 4 + e] = g[r] * o[e * 3] + g[r + 3] * o[e * 3 + 1] + g[r + 6] * o[e * 3 + 2] + (e === 3 ? g[r + 9] : 0); }
     } }
@@ -73,7 +98,7 @@ export class Gente {
   // semente escolhe o modelo, a altura e o ponto da animação; v em m/s escolhe o movimento; fase em ciclos; frente e lado inclinam o corpo
   poe(x, y, z, giro, semente, fase = 0, v = 0, clipe = 'para', modelo = null, frente = 0, lado = 0) {
     const h = k => sorteio(semente, k), M = this.qual(semente, modelo), l = M.lod[(x - this.cam.x) ** 2 + (y - this.cam.y) ** 2 + (z - this.cam.z) ** 2 < this.perto2 ? 0 : 1]; if (l.n >= M.max) return;
-    const lin = c => { const q = M.clipe[c], p = PASSOS.includes(c) ? fase * q.n : (this.t * (0.9 + 0.2 * h(4)) + h(3) * 20) * q.fps; return q.l + 0.5 + (p % q.n + q.n) % q.n; }, i = l.n++, [a, b, w] = v < 0.02 ? [null, null, 0] : this.mistura(M, v);
+    const lin = c => { const q = M.clipe[c], p = PASSOS.includes(c) || c === 'nada' ? fase * q.n : (this.t * (0.9 + 0.2 * h(4)) + h(3) * 20) * q.fps; return q.l + 0.5 + (p % q.n + q.n) % q.n; }, i = l.n++, [a, b, w] = v < 0.02 ? [null, null, 0] : this.mistura(M, v);
     l.f.setXYZW(i, lin(a ?? clipe), lin(b ?? clipe), w, 0);
     this.o.position.set(x, y, z); this.o.rotation.set(frente, giro + Math.PI / 2, -lado, 'YXZ'); this.o.scale.setScalar(modelo === null ? 0.95 + h(9) * 0.08 : 1); this.o.updateMatrix(); l.o.setMatrixAt(i, this.o.matrix); l.o.setColorAt(i, this.k.setScalar(modelo === null ? 0.78 + h(5) * 0.3 : 1));
   }

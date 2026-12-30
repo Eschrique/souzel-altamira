@@ -1,6 +1,6 @@
 // O mapa: radar que gira com a câmera, mapa de tela cheia com zoom e o caminho até o destino marcado
-import { LOTES, XS, ZS, NOS, TUNEL, ESTRADAS, CENTRO, FORNECEDOR, CASA, BERCOS, quadra, urbana, gps } from './malha.js';
-import { terra, altura, suave, fbm, bairro, BAIRROS, FAROL, distEstrada } from './mapa.js';
+import { LOTES, XS, ZS, NOS, TUNEL, ESTRADAS, CENTRO, FORNECEDOR, CASAS, BERCOS, quadra, urbana, gps } from './malha.js';
+import { PIERES, terra, altura, suave, fbm, bairro, BAIRROS, FAROL, distEstrada } from './mapa.js';
 import { EMPRESAS } from './bolsa.js';
 import { OBRAS } from './economia.js';
 
@@ -25,7 +25,7 @@ function pintaFundo() {
   }
   g.putImageData(im, 0, 0); return c;
 }
-const icone = { casa: 'M-6 0 0-6 6 0M-4-1V6H4V-1', bolsa: 'M-6 6H6M-4 3V-1M0 3V-5M4 3V-3', atacado: 'M-6-3 0-6 6-3V4L0 7-6 4ZM-6-3 0 0 6-3M0 0V7', porto: 'M0-4V6M-3-1H3M-6 2Q-5 6 0 6Q5 6 6 2M0-4m-1.6-1.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0', carro: 'M-6 3V0L-4-4H4L6 0V3ZM-6 0H6M-4 3V5M4 3V5', loja: 'M-6-5H6L7-1H-7ZM-5-1V6H5V-1M-1 6V2H2V6', farol: 'M-2-4H2L3 6H-3ZM-4-6 0-8 4-6' };
+const icone = { venda: 'M-6 0 0-6 6 0M-4-1V6H4V-1M0 0V4M-2 2H2', jet: 'M-7 1H5L7-2H1L-1-5H-3M-7 1-5 4H4L6 0M-5 7Q-3 5-1 7T3 7', casa: 'M-6 0 0-6 6 0M-4-1V6H4V-1', bolsa: 'M-6 6H6M-4 3V-1M0 3V-5M4 3V-3', atacado: 'M-6-3 0-6 6-3V4L0 7-6 4ZM-6-3 0 0 6-3M0 0V7', porto: 'M0-4V6M-3-1H3M-6 2Q-5 6 0 6Q5 6 6 2M0-4m-1.6-1.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0', carro: 'M-6 3V0L-4-4H4L6 0V3ZM-6 0H6M-4 3V5M4 3V5', loja: 'M-6-5H6L7-1H-7ZM-5-1V6H5V-1M-1 6V2H2V6', farol: 'M-2-4H2L3 6H-3ZM-4-6 0-8 4-6' };
 const P2 = {}; const p2 = k => P2[k] ??= new Path2D(icone[k]);
 
 export class Atlas {
@@ -47,7 +47,7 @@ export class Atlas {
   abre() { this.aberto = true; $('atlas').hidden = false; document.body.classList.add('com-atlas'); const { x, z } = this.rua.p; Object.assign(this.v, { x, z, e: Math.min(innerWidth, innerHeight) / 900 }); this.ficha(); this.pinta(); this.c.focus({ preventScroll: true }); }
   fecha() { this.aberto = false; $('atlas').hidden = true; document.body.classList.remove('com-atlas'); }
   lugares() {
-    const { jogo: j, rua } = this, l = [['casa', CASA.x, CASA.porta, 'Sua casa'], ['bolsa', CENTRO.x, CENTRO.z + 24, 'Bolsa e corretora'], ['atacado', FORNECEDOR.x, FORNECEDOR.z, 'Distribuidor'], ['porto', BERCOS[1], -20, 'Porto'], ['farol', FAROL[0], FAROL[1] - 24, 'Farol']];
+    const { jogo: j, rua } = this, l = [...CASAS.map((c, i) => [j.casas.includes(i) ? 'casa' : 'venda', ...c.porta, j.casas.includes(i) ? c.nome : `${c.nome}, à venda`]), ...PIERES.map(p => ['jet', p.px, p.pz, `Jet ski: ${p.nome}`]), ['bolsa', CENTRO.x, CENTRO.z + 24, 'Bolsa e corretora'], ['atacado', FORNECEDOR.x, FORNECEDOR.z, 'Distribuidor'], ['porto', BERCOS[1], -20, 'Porto'], ['farol', FAROL[0], FAROL[1] - 24, 'Farol']];
     if (!rua.dirige) l.push(['carro', j.e.carro.x, j.e.carro.z, 'Seu carro']); for (const id in j.e.lotes) if (j.e.lotes[id].tipo) { const o = LOTES[id]; l.push(['loja', o.x, o.z, j.e.lotes[id].nome, id]); } return l;
   }
   // toque no mapa: marca o lugar conhecido mais perto, o ponto comercial ou o chão
@@ -85,7 +85,7 @@ export class Atlas {
     const texto = (t, x, y, tam, cor) => { g.font = `600 ${tam * dpr}px Sofia`; g.textAlign = 'center'; g.lineWidth = 3.5 * dpr; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeText(t, x, y); g.fillStyle = cor; g.fillText(t, x, y); }; g.setTransform(1, 0, 0, 1, 0, 0);
     if (!perto) { for (const [n, x, z] of BAIRROS) if (v.e < 1.6) texto(n, ...na(x, z), v.e > 0.35 ? 17 : 14, '#3a3e39'); if (v.e >= 1.6) for (const l of LOTES) { const [x, y] = na(l.x, l.z); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue; const d = j.bolsa.donoDe(l.id), n = d ? this.rua.predios.v[l.id]?.f?.nome : j.e.lotes[l.id] ? '' : 'Aluga-se'; if (n) texto(n, x, y + 4 * dpr, 12, '#1a1c1b'); } }
     const pino = (k, x, z, cor, longe) => { const q = na(x, z), [a, b] = longe ? borda(q, 24) : q; if (a < 0 || b < 0 || a > W || b > H) return; g.setTransform(dpr, 0, 0, dpr, a, b); g.beginPath(); g.arc(0, 0, 12, 0, TAU); g.fillStyle = cor; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 1.5; if (k) g.stroke(p2(k)); g.setTransform(1, 0, 0, 1, 0, 0); };
-    for (const [k, x, z] of this.lugares()) pino(k, x, z, k === 'loja' ? '#9c331b' : k === 'carro' ? '#1f5fae' : '#1a1c1b', k === 'casa' || k === 'carro');
+    for (const [k, x, z] of this.lugares()) pino(k, x, z, k === 'loja' ? '#9c331b' : k === 'carro' ? '#1f5fae' : k === 'jet' ? '#17707c' : k === 'venda' ? '#6a6455' : '#1a1c1b', k === 'casa' || k === 'carro');
     if (this.destino) { const [a, b] = borda(na(this.destino.x, this.destino.z), 20); g.beginPath(); g.arc(a, b, 8 * dpr, 0, TAU); g.fillStyle = '#d1387f'; g.fill(); g.lineWidth = 3 * dpr; g.strokeStyle = '#fff'; g.stroke(); }
     const [a, b] = na(p.x, p.z); g.setTransform(dpr, 0, 0, dpr, a, b); g.rotate(giro - p.g); g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, 8.5); g.lineTo(-4, 0); g.lineTo(-8, -8.5); g.closePath(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#1a1c1b'; g.fill();
     if (perto) { const n = [W / 2 - Math.sin(-giro) * 1e4, H / 2 - Math.cos(giro) * 1e4], [nx, ny] = borda(n, 15 * dpr); g.setTransform(dpr, 0, 0, dpr, nx, ny); g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fillStyle = '#f6f6f4'; g.fill(); g.fillStyle = '#1a1c1b'; g.font = '600 12px Sofia'; g.textAlign = 'center'; g.fillText('N', 0, 4); }

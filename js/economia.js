@@ -1,7 +1,8 @@
 // Regras do jogo: dinheiro, estoque, gente, caminhões, navios. Sem gráficos: roda também no teste em Node.
-import { LOTES, Malha, parada, BERCOS } from './malha.js';
+import { LOTES, Malha, parada, BERCOS, CASAS } from './malha.js';
 import { Bolsa, novaBolsa, EIDS, RIVAIS, EMPRESAS } from './bolsa.js';
 import { PRODUTOS, IDS, OBRAS, CORES } from './negocios.js';
+import { JET } from './mar.js';
 export { PRODUTOS, IDS, OBRAS, CORES };
 
 export const DIA = 480; // segundos de um dia na velocidade 1
@@ -44,6 +45,7 @@ export const OBJETIVOS = [
   { t: 'Compre um concorrente', d: 'Na Bolsa ou no Ranking. Os prédios dele passam para você.', ok: j => RIVAIS.some(k => j.e.bolsa.emp[k].dono), p: 150000 },
   { t: 'Chegue ao nível Império', d: 'Fature R$ 6 milhões somando todas as vendas.', ok: j => j.nivel >= 6, p: 0 },
   { t: 'Seja a maior empresa da cidade', d: 'Primeiro lugar no Ranking.', ok: j => !j.bolsa.ranking()[0].k, p: 0 },
+  { t: 'Compre uma casa nova', d: 'A aba Casas mostra as que estão à venda e onde ficam.', ok: j => j.casas.length > 1, p: 25000 },
 ];
 
 export class Jogo {
@@ -94,7 +96,7 @@ export class Jogo {
   manutencao() { return this.aluguel() + this.predios().reduce((a, p) => a + OBRAS[p.tipo].manut * p.nivel, 0) + this.e.navios.length * NAVIO.manut; }
 
   patrimonio() {
-    const e = this.e; let v = e.caixa + e.caminhoes.length * CAMINHAO.custo * 0.6 + e.navios.length * NAVIO.custo * 0.6 + this.bolsa.carteira() - e.divida + (e.carro ? CARROS[e.carro.m].custo * 0.6 : 0);
+    const e = this.e; let v = e.caixa + e.caminhoes.length * CAMINHAO.custo * 0.6 + e.navios.length * NAVIO.custo * 0.6 + this.bolsa.carteira() - e.divida + (e.carro ? CARROS[e.carro.m].custo * 0.6 : 0) + (e.jet?.meu ? JET.preco * 0.6 : 0) + this.casas.reduce((a, i) => a + CASAS[i].preco * 0.9, 0);
     for (const k of EIDS) if (e.bolsa.emp[k].dono) v += e.bolsa.emp[k].valor - e.bolsa.emp[k].acoes * e.bolsa.emp[k].preco;
     for (const p of Object.values(e.lotes)) { if (!p.alugado) v += LOTES[p.lote].preco; if (p.tipo) { v += OBRAS[p.tipo].custo * p.nivel; for (const k in p.estoque) v += p.estoque[k] * PRODUTOS[k].custo; } }
     return v;
@@ -200,9 +202,15 @@ export class Jogo {
     this.e.entregas.push({ lote, prod, q, t: DIA / 12 }); this.e.total.comprado += q;
   }
   compraCarro(m) { if (this.e.carro?.m === m) return 'Você já tem esse carro'; const v = CARROS[m].custo - (this.e.carro ? CARROS[this.e.carro.m].custo * 0.6 : 0); if (this.e.caixa < v) return 'Falta dinheiro para o carro'; this.e.caixa -= v; this.e.carro = { ...this.e.carro, m }; }
+  alugaJet() { if (!this.gasta(JET.aluguel, 'manut')) return 'Falta dinheiro para o aluguel'; }
+  compraJet() { if (this.e.jet?.meu) return 'Você já tem um jet ski'; if (this.e.caixa < JET.preco) return 'Falta dinheiro para o jet ski'; this.e.caixa -= JET.preco; this.e.jet = { ...this.e.jet, meu: true }; }
   come(preco, e) { if (this.e.energia > 95) return 'Você está sem fome'; if (!this.gasta(preco, 'manut')) return 'Falta dinheiro'; this.e.energia = Math.min(100, this.e.energia + e); }
   pintaCarro(c) { if (!this.e.carro || (this.e.carro.cor ?? 0) === c) return 'O carro já é dessa cor'; if (this.e.caixa < PINTURA) return 'Falta dinheiro para a pintura'; this.e.caixa -= PINTURA; this.e.carro.cor = c; }
-  dorme() { const d = this.hora < 7 ? 7 - this.hora : 31 - this.hora; this.dentro = null; this.tick(d * DIA / 24); this.e.energia = 100; }
+  // casas: o jogo salvo antigo não tem a lista e começa com o apartamento
+  get casas() { return this.e.casas ??= [0]; }
+  compraCasa(i) { if (!CASAS[i]) return 'Essa casa não existe'; if (this.casas.includes(i)) return 'Essa casa já é sua'; if (this.e.caixa < CASAS[i].preco) return 'Falta dinheiro para a casa'; this.e.caixa -= CASAS[i].preco; this.casas.push(i); }
+  vendeCasa(i) { if (!this.casas.includes(i)) return 'Essa casa não é sua'; if (this.casas.length < 2) return 'Você precisa de um lugar para morar'; this.casas.splice(this.casas.indexOf(i), 1); this.e.caixa += Math.round(CASAS[i].preco * 0.9); }
+  dorme(i = 0) { const d = this.hora < 7 ? 7 - this.hora : 31 - this.hora; this.dentro = null; this.tick(d * DIA / 24); this.e.energia = CASAS[i].descanso; }
   compraNavio() {
     if (this.nivel < NAVIO.nivel) return `Libera no nível ${NIVEIS[NAVIO.nivel - 1].nome}`;
     if (this.e.navios.length >= BERCOS.length) return 'Os três berços já estão ocupados';

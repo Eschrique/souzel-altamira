@@ -25,10 +25,21 @@ export function terra(x, z) {
 }
 
 const caixas = ESTRADAS.map(e => [Math.min(...e.p.map(p => p[0])), Math.max(...e.p.map(p => p[0])), Math.min(...e.p.map(p => p[1])), Math.max(...e.p.map(p => p[1]))]);
-// metros até o eixo da estrada mais perto; longe de todas devolve 99
-export function distEstrada(x, z) {
-  let m = 99; ESTRADAS.forEach(({ fina: p }, k) => { const c = caixas[k]; if (x < c[0] - m || x > c[1] + m || z < c[2] - m || z > c[3] + m) return; for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], u = p[i][0] - a, v = p[i][1] - b, t = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v))); m = Math.min(m, Math.hypot(x - a - u * t, z - b - v * t)); } }); return m;
+// estrada mais perto: [metros até o eixo, altura da pista ali]; longe de todas a distância é 99
+function estrada(x, z) {
+  let m = 99, y = 0; ESTRADAS.forEach(({ fina: p, y: h }, k) => { const c = caixas[k]; if (x < c[0] - m || x > c[1] + m || z < c[2] - m || z > c[3] + m) return; for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], u = p[i][0] - a, v = p[i][1] - b, t = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v))), d = Math.hypot(x - a - u * t, z - b - v * t); if (d < m) { m = d; if (h) y = h[i - 1] + (h[i] - h[i - 1]) * t; } } }); return [m, y];
 }
+export const distEstrada = (x, z) => estrada(x, z)[0];
+// altura da pista das pontes; zero no resto da cidade
+export const pista = (x, z) => { const [d, y] = estrada(x, z); return d < 13.6 ? y : 0; };
+// cada vão sobre a água sobe em arco, para os barcos passarem embaixo; a subida começa 40 m antes, em terra
+for (const e of ESTRADAS) {
+  const n = e.fina.length, agua = e.fina.map(([x, z]) => terra(x, z) < -2), mol = agua.map((_, i) => i > 1 && i < n - 2 && agua.slice(Math.max(0, i - 5), i + 6).some(Boolean)), y = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) if (mol[i]) { let j = i; while (j < n && mol[j]) j++; const L = (j - i + 1) * 8, H = Math.min(4.8, L * 0.032); for (let k = i; k < j; k++) y[k] = H * Math.sin(Math.PI * (k - i + 1) / (j - i + 1)) ** 2; i = j; } e.y = y;
+}
+// colunas das pontes: [x, z]
+export const PILARES = ESTRADAS.flatMap(({ fina: p }) => p.flatMap(([x, z], i) => { if (i % 3 || !i || i === p.length - 1 || terra(x, z) > 4) return []; const [a, b] = p[i - 1], [c, d] = p[i + 1], L = Math.hypot(c - a, d - b); return [-8, 8].map(s => [x - (d - b) / L * s, z + (c - a) / L * s]); }));
+
 // metros até a quadra mais perto, contando a rua em volta dela; 0 dentro da cidade
 const beira = []; for (let c = 0; c < NX - 1; c++) for (let r = 0; r < NZ - 1; r++) if (urbana(c, r) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !urbana(c + a, r + b))) beira.push([XS[c] + 40, ZS[r] - 40]);
 export function distCidade(x, z) {
@@ -54,3 +65,11 @@ export function pisavel(x, z) {
   if (distCidade(x, z) < 1 || distEstrada(x, z) < 11.5) return true;
   const h = altura(x, z); return h > -1.35 && h < 26;
 }
+
+// píeres de jet ski: saem da margem no rumo g. x, z é a base e px, pz a ponta
+export const TABUA = -0.72;
+export const PIERES = [['Praia Sul', 1150, -150, 0], ['Praia Norte', 1150, -640, 0], ['Baía do Centro', 390, -300, 0], ['Outra margem', 640, -300, Math.PI], ['Ilha das Conchas', 1000, 200, Math.PI], ['Ilha do Farol', 640, 600, -Math.PI / 2]].map(([nome, x, z, g]) => {
+  const c = Math.cos(g), s = -Math.sin(g); let d = 0; while (d < 120 && terra(x + c * d, z + s * d) > 0) d++; x += c * (d - 9); z += s * (d - 9); return { nome, x, z, g, L: 34, px: x + c * 34, pz: z + s * 34 };
+});
+// [metros da base, metros do eixo] no píer sob este ponto, ou nada
+export function pier(x, z) { for (const p of PIERES) { const c = Math.cos(p.g), s = -Math.sin(p.g), a = (x - p.x) * c + (z - p.z) * s, b = -(x - p.x) * s + (z - p.z) * c; if (a > -0.3 && a < p.L + 0.2 && Math.abs(b) < 1.5) return [a, b, p]; } }

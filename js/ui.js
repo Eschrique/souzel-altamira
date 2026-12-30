@@ -1,7 +1,8 @@
 // Interface: barra, painéis, avisos e etiquetas dos prédios
-import { DIA, PRODUTOS, IDS, OBRAS, CAMINHAO, NAVIO, PORTOS, NIVEIS, PRECOS, PARCELA, OBJETIVOS, CORES, CARROS, TAXA, capacidade, maxGente, custoAmpliar, reais } from './economia.js';
+import { DIA, PRODUTOS, IDS, OBRAS, CAMINHAO, NAVIO, PORTOS, NIVEIS, PRECOS, PARCELA, OBJETIVOS, CORES, CARROS, PINTURAS, PINTURA, TAXA, capacidade, maxGente, custoAmpliar, reais } from './economia.js';
 import { EMPRESAS, EIDS, ACOES } from './bolsa.js';
-import { LOTES } from './malha.js';
+import { LOTES, CASAS } from './malha.js';
+import { JET } from './mar.js';
 
 const $ = id => document.getElementById(id), num = v => Math.round(v).toLocaleString('pt-BR'), soma = o => Object.values(o).reduce((a, b) => a + b, 0);
 const cota = v => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), hex = c => '#' + c.toString(16).padStart(6, '0');
@@ -64,6 +65,11 @@ export class UI {
     else if (c === 'fabricar') { const p = j.e.lotes[l]; if (j.liberado(x)) { p.prod = x; p.frac = 0; } }
     else if (c === 'comer') { r = j.come(+x, +y); if (!r) this.aviso('Você comeu e recuperou energia', 'bom'); }
     else if (c === 'carro') { r = j.compraCarro(+x); if (!r) this.aviso(`${CARROS[x].nome} comprado. Está no lugar do seu carro`, 'bom'); }
+    else if (c === 'pinta') { r = j.pintaCarro(+x); if (!r) this.aviso(`Carro pintado de ${PINTURAS[x][0].toLowerCase()}`, 'bom'); }
+    else if (c === 'jet') { r = j.compraJet(); if (!r) this.aviso('Jet ski comprado. Ele espera por você na ponta de qualquer píer', 'bom'); }
+    else if (c === 'casa') { r = j.compraCasa(+x); if (!r) this.aviso(`${CASAS[x].nome}: a chave é sua`, 'bom'); }
+    else if (c === 'vercasa') return this.fn.onde(...CASAS[x].porta);
+    else if (c === 'vendecasa') { if (this.confirma !== a) { this.confirma = a; return this.pinta(true); } r = j.vendeCasa(+x); }
     else if (c === 'obra') r = j.constroi(l, x);
     else if (c === 'ampliar') r = j.amplia(l);
     else if (c === 'gente') r = j.contrata(l, +x);
@@ -138,7 +144,8 @@ export class UI {
         + IDS.map(k => { if (!j.liberado(k)) return `<div class="lin bloq"><span>${produto(k)}</span><span class="val">Nível ${NIVEIS[PRODUTOS[k].nivel - 1].nome}</span></div>`; const f = Math.round((e.precos[k].compra - 1) * 100); return `<div class="lin"><span><b>${produto(k)}</b><small>${reais(j.precoCompra(k))} a caixa, <span class="${f <= 0 ? 'bom' : 'ruim'}">${f === 0 ? 'na média' : `${Math.abs(f)}% ${f < 0 ? 'abaixo' : 'acima'} da média`}</span></small></span>${btn('encomendar:' + k, reais(j.precoCompra(k) * this.q), '', `aria-label="Comprar ${this.q} caixas de ${PRODUTOS[k].nome}"`)}</div>`; }).join('');
     }
     if (this.aba === 'frota') return cab('Frota') + `<p>Cada caminhão leva ${CAMINHAO.carga} caixas e atende sozinho: primeiro o navio, depois as lojas, depois as compras.</p>` + e.caminhoes.map((c, i) => `<div class="lin"><span><b>Caminhão ${i + 1}</b><small>${this.faz(c)}</small></span>${btn(`motorista:${c.id}:${c.motorista ? 0 : 1}`, c.motorista ? 'Dispensar' : 'Contratar')}${c.motorista ? '' : btn('vcam:' + c.id, 'Vender')}</div>`).join('')
-      + `<div class="lin"><span>Vagas nos armazéns</span><span class="val">${e.caminhoes.length} de ${j.vagasCaminhao()}</span></div>` + btn('caminhao', `Comprar com motorista por ${reais(CAMINHAO.custo)}`, 'p l') + `<p style="margin:8px 0 0">Motorista: ${reais(CAMINHAO.salario)} por dia</p><h3>Seu carro</h3>` + CARROS.map((c, i) => `<div class="lin"><span><b>${c.nome}</b><small>Até ${Math.round(c.vmax * 3.6)} km/h</small></span>${e.carro?.m === i ? '<span class="val">É o seu</span>' : btn('carro:' + i, reais(c.custo - (e.carro ? CARROS[e.carro.m].custo * 0.6 : 0)))}</div>`).join('') + '<p style="margin:8px 0 0">O preço já desconta o seu carro atual.</p>';
+      + `<div class="lin"><span>Vagas nos armazéns</span><span class="val">${e.caminhoes.length} de ${j.vagasCaminhao()}</span></div>` + btn('caminhao', `Comprar com motorista por ${reais(CAMINHAO.custo)}`, 'p l') + `<p style="margin:8px 0 0">Motorista: ${reais(CAMINHAO.salario)} por dia</p><h3>Seu carro</h3>` + CARROS.map((c, i) => `<div class="lin"><span><b>${c.nome}</b><small>Até ${Math.round(c.vmax * 3.6)} km/h</small></span>${e.carro?.m === i ? '<span class="val">É o seu</span>' : btn('carro:' + i, reais(c.custo - (e.carro ? CARROS[e.carro.m].custo * 0.6 : 0)))}</div>`).join('') + `<p style="margin:8px 0 0">O preço já desconta o seu carro atual.</p><h3>Pintura por ${reais(PINTURA)}</h3><div class="cores" role="group" aria-label="Cor do carro">${PINTURAS.map(([n, k], i) => `<button data-a="pinta:${i}" aria-label="${n}" title="${n}" aria-pressed="${(e.carro?.cor ?? 0) === i}" style="background:#${k.toString(16).padStart(6, '0')}"></button>`).join('')}</div><h3>Jet ski</h3><p>Há píeres na praia, na baía e nas ilhas. O aluguel é ${reais(JET.aluguel)}; com o seu, você sai de qualquer um sem pagar.</p>` + (e.jet?.meu ? '<div class="lin"><span>Você já tem um jet ski</span></div>' : btn('jet', `Comprar jet ski por ${reais(JET.preco)}`, 'l'));
+    if (this.aba === 'casas') return cab('Casas') + '<p>Dormir numa casa melhor rende mais energia para o dia seguinte. Para dormir, vá até a porta.</p>' + CASAS.map((c, i) => { const meu = j.casas.includes(i), v = 'vendecasa:' + i; return `<section class="imovel"><img src="tex/casa${i}.webp" alt="" width="640" height="320" loading="lazy"><div class="lin"><span><b>${c.nome}</b><small>${c.texto} Acorda com ${c.descanso}% de energia.</small></span><span class="val">${meu ? 'Sua' : reais(c.preco)}</span></div><div class="duo">${btn('vercasa:' + i, 'Ver no mapa')}${meu ? (j.casas.length > 1 ? btn(v, this.confirma === v ? 'Confirmar venda' : `Vender por ${reais(c.preco * 0.9)}`) : '') : btn('casa:' + i, 'Comprar', 'p')}</div></section>`; }).join('');
     if (this.aba === 'porto') {
       let h = cab('Porto');
       if (j.nivel < NAVIO.nivel) return h + `<p>O porto abre no nível ${NIVEIS[2].nome}, com ${reais(NIVEIS[2].meta)} em vendas. Você já vendeu ${reais(e.faturado)}.</p>`;
@@ -183,7 +190,7 @@ export class UI {
   pinta(ja) {
     const j = this.j, e = j.e, h = j.hora, n = j.nivel, t = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
     t('caixa', reais(e.caixa)); $('caixa').classList.toggle('neg', e.caixa < 0); t('dia', `Dia ${j.dia}`); t('relogio', `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}`);
-    $('energia').style.transform = `scaleX(${e.energia / 100})`; $('energia').classList.toggle('baixa', e.energia <= 25); t('nivel', NIVEIS[n - 1].nome); t('nivelT', n < 6 ? `Faltam ${reais(NIVEIS[n].meta - e.faturado)}` : 'Nível máximo'); $('nivelB').style.transform = `scaleX(${n < 6 ? (e.faturado - NIVEIS[n - 1].meta) / (NIVEIS[n].meta - NIVEIS[n - 1].meta) : 1})`;
+    $('energia').style.transform = `scaleX(${Math.min(1, e.energia / 100)})`; $('energia').classList.toggle('baixa', e.energia <= 25); t('nivel', NIVEIS[n - 1].nome); t('nivelT', n < 6 ? `Faltam ${reais(NIVEIS[n].meta - e.faturado)}` : 'Nível máximo'); $('nivelB').style.transform = `scaleX(${n < 6 ? (e.faturado - NIVEIS[n - 1].meta) / (NIVEIS[n].meta - NIVEIS[n - 1].meta) : 1})`;
     const o = OBJETIVOS[e.objetivo], oh = o ? `<span class="rot">Objetivo ${e.objetivo + 1} de ${OBJETIVOS.length}</span><b>${o.t}</b><p>${o.d}${o.p ? ` Prêmio: ${reais(o.p)}.` : ''}</p>` : '<b>Império formado</b><p>Todos os objetivos cumpridos. Siga jogando.</p>';
     if (this.oh !== oh) $('objetivo').innerHTML = this.oh = oh;
     for (const v of j.eventos.splice(0)) this.aviso(v.texto, v.tipo);

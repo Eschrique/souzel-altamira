@@ -3,7 +3,7 @@ import * as T from './vendor/three.module.min.js';
 import { Geo, M, copias, lataria, pecas } from './geo.js';
 import { dado, luzes, CORES_CONT } from './cidade.js';
 import { BERCOS, MZ } from './malha.js';
-import { NIVEL } from './agua.js';
+import { NIVEL, pista } from './mapa.js';
 import { CARROS, PINTURAS } from './economia.js';
 
 const alma = (w, h, d, r = 0.05) => { const g = new T.BoxGeometry(w, h, d, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, v = new T.Vector3(), c = new T.Vector3(), k = (a, b) => Math.max(-a / 2 + r, Math.min(a / 2 - r, b)); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); c.set(k(w, v.x), k(h, v.y), k(d, v.z)); v.sub(c); if (v.lengthSq() > 1e-9) { v.normalize(); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(r).add(c); p.setXYZ(i, v.x, v.y, v.z); } } return g; };
@@ -35,7 +35,10 @@ function navio() { // cargueiro de 118 m, proa em +x; casco lofteado por seçõe
   for (const s of [-1, 1]) g.caixa(7, 1.6, 2, -45, 11, s * 8.6, { c: 0xc4561f });
   return g.fim();
 }
-const O = new T.Object3D(), poe = (m, i, x, y, z, g, s = 1) => { O.position.set(x, y, z); O.rotation.set(0, g, 0); O.scale.setScalar(s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); };
+const O = new T.Object3D(); O.rotation.order = 'YZX';
+// na ponte, sobe com a pista e inclina com a ladeira
+const poeRua = (m, i, x, z, g) => { const c = Math.cos(g) * 1.4, s = -Math.sin(g) * 1.4, a = pista(x + c, z + s), b = pista(x - c, z - s); poe(m, i, x, 0.02 + (a + b) / 2, z, g, 1, Math.atan2(a - b, 2.8)); };
+const poe = (m, i, x, y, z, g, s = 1, p = 0) => { O.position.set(x, y, z); O.rotation.set(0, g, p); O.scale.setScalar(s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); };
 
 // altura e traseira reta de cada modelo, para a versão de caixa
 const CAIXA = { seda: [1.42], suv: [1.72, 1], picape: [1.95], van: [2.55, 1], hatch: [1.48, 1], cupe: [1.32], perua: [1.45, 1] };
@@ -54,24 +57,24 @@ export class Veiculos {
     this.meu = D.map(([, d]) => { const o = copias(d.lods[0], [[0, 0, 0, 0, 0xffffff]], lataria()); o.frustumCulled = false; o.visible = false; cena.add(o); return o; });
     this.vagas = []; for (let y = 0; y < 3; y++) for (let x = 0; x < 6; x++) for (let z = -3; z <= 3; z++) this.vagas.push([-31 + x * 12.8 + (x > 4 ? -0.2 : 0), 5.7 + y * 2.6, z * 2.5]);
   }
-  meuCarro(c) { const k = c && this.nomes.indexOf(CARROS[c.m].tipo); this.meu.forEach((o, i) => { o.visible = !!c && i === k; if (o.visible) { if (o.cor !== c.cor) { o.cor = c.cor; o.setColorAt(0, new T.Color(PINTURAS[c.cor ?? 0][1])); o.instanceColor.needsUpdate = true; } poe(o, 0, c.x, 0.02, c.z, c.g); o.instanceMatrix.needsUpdate = true; } }); }
+  meuCarro(c) { const k = c && this.nomes.indexOf(CARROS[c.m].tipo); this.meu.forEach((o, i) => { o.visible = !!c && i === k; if (o.visible) { if (o.cor !== c.cor) { o.cor = c.cor; o.setColorAt(0, new T.Color(PINTURAS[c.cor ?? 0][1])); o.instanceColor.needsUpdate = true; } poeRua(o, 0, c.x, c.z, c.g); o.instanceMatrix.needsUpdate = true; } }); }
   atualiza(jogo, t, dt, foco, alcance, meu, cam) {
     const n = this.tipos.map(() => 0), nm = n.slice(), nl = n.slice(), F = cam.position; let c = 0, f = 0;
-    const carro = (k, x, z, g, cor) => { const d = Math.hypot(x - F.x, F.y, z - F.z), [m, i] = d < 22 && n[k] < 24 ? [this.tipos[k], n[k]++] : d < 70 && nm[k] < 60 ? [this.medios[k], nm[k]++] : nl[k] < 200 ? [this.longe[k], nl[k]++] : []; if (m) { poe(m, i, x, 0.02, z, g); m.setColorAt(i, cor); } };
+    const carro = (k, x, z, g, cor) => { const d = Math.hypot(x - F.x, F.y, z - F.z), [m, i] = d < 22 && n[k] < 24 ? [this.tipos[k], n[k]++] : d < 70 && nm[k] < 60 ? [this.medios[k], nm[k]++] : nl[k] < 200 ? [this.longe[k], nl[k]++] : []; if (m) { poeRua(m, i, x, z, g); m.setColorAt(i, cor); } };
     for (const [x, , z, g, k, cor] of this.parados) if (Math.hypot(x - foco.x, z - foco.z) < alcance) carro(k, x, z, g, cor);
     for (const v of jogo.malha.vs) {
       const [x, z, g] = jogo.malha.pose(v); v.g = v.g === undefined ? g : v.g + Math.atan2(Math.sin(g - v.g), Math.cos(g - v.g)) * Math.min(1, dt * 9);
       v.px = x; v.pz = z; if (z < MZ - 144 || Math.hypot(x - foco.x, z - foco.z) > alcance) continue;
-      if (v.dono) { if (c < 60) poe(this.cam, c++, x, 0.02, z, v.g); } else { v.tipo ??= Math.floor(this.r() * this.tipos.length); v.cor ??= this.cores[Math.floor(this.r() * 8)]; carro(v.tipo, x, z, v.g, v.cor); }
-      if (!v.parado && f < 200) { const d = v.dono ? 13 : 9.5; O.position.set(x + Math.cos(v.g) * d, 0.17, z - Math.sin(v.g) * d); O.rotation.set(0, v.g, 0); O.scale.set(8.5, 1, 3.4); O.updateMatrix(); this.farol.setMatrixAt(f++, O.matrix); }
+      if (v.dono) { if (c < 60) poeRua(this.cam, c++, x, z, v.g); } else { v.tipo ??= Math.floor(this.r() * this.tipos.length); v.cor ??= this.cores[Math.floor(this.r() * 8)]; carro(v.tipo, x, z, v.g, v.cor); }
+      if (!v.parado && f < 200) { const d = v.dono ? 13 : 9.5; { const a = x + Math.cos(v.g) * d, b = z - Math.sin(v.g) * d; O.position.set(a, 0.17 + pista(a, b), b); }; O.rotation.set(0, v.g, 0); O.scale.set(8.5, 1, 3.4); O.updateMatrix(); this.farol.setMatrixAt(f++, O.matrix); }
     }
-    if (meu) { O.position.set(meu.x + Math.cos(meu.g) * 9.5, 0.17, meu.z - Math.sin(meu.g) * 9.5); O.rotation.set(0, meu.g, 0); O.scale.set(8.5, 1, 3.4); O.updateMatrix(); this.farol.setMatrixAt(f++, O.matrix); }
+    if (meu) { { const a = meu.x + Math.cos(meu.g) * 9.5, b = meu.z - Math.sin(meu.g) * 9.5; O.position.set(a, 0.17 + pista(a, b), b); }; O.rotation.set(0, meu.g, 0); O.scale.set(8.5, 1, 3.4); O.updateMatrix(); this.farol.setMatrixAt(f++, O.matrix); }
     for (const [l, q] of [[this.tipos, n], [this.medios, nm], [this.longe, nl]]) l.forEach((m, i) => { m.count = q[i]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }); this.cam.count = c; this.cam.instanceMatrix.needsUpdate = true; this.farol.count = f; this.farol.instanceMatrix.needsUpdate = true;
     this.navios(jogo, t);
   }
   navios(jogo, t) {
-    let k = 0, q = 0;
-    const barco = (x, z, g, carga) => { const y = NIVEL + 0.4 + Math.sin(t * 0.7 + x) * 0.09 - carga * 0.7; poe(this.nv, k++, x, y, z, g); const s = Math.sin(g), c = Math.cos(g), n = Math.round(carga * this.vagas.length); for (let i = 0; i < n && q < 1200; i++) { const [a, b, d] = this.vagas[i]; poe(this.cg, q++, x + a * c + d * s, y + b, z - a * s + d * c, g); } };
+    let k = 0, q = 0; this.cascos = [];
+    const barco = (x, z, g, carga) => { const y = NIVEL + 0.4 + Math.sin(t * 0.7 + x) * 0.09 - carga * 0.7; poe(this.nv, k++, x, y, z, g); this.cascos.push([x, z, g, 58, 9.4]); const s = Math.sin(g), c = Math.cos(g), n = Math.round(carga * this.vagas.length); for (let i = 0; i < n && q < 1200; i++) { const [a, b, d] = this.vagas[i]; poe(this.cg, q++, x + a * c + d * s, y + b, z - a * s + d * c, g); } };
     for (const n of jogo.e.navios) {
       const bx = BERCOS[n.berco] + 4; let u = 0; // u: 0 atracado, 1 sumiu no horizonte
       if (n.fase === 'ida') u = Math.min(1, (n.T - n.t) / 55); else if (n.fase === 'volta') u = Math.min(1, n.t / 55);

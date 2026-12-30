@@ -6,6 +6,7 @@ import { altura, terra } from './mapa.js';
 import { Atlas } from './atlas.js';
 import { Ceu, U, sombraSuave } from './ceu.js';
 import { Agua } from './agua.js';
+import { Jets } from './jet.js';
 import { Efeitos } from './efeitos.js';
 import { monta } from './cidade.js';
 import { Predios } from './predios.js';
@@ -36,7 +37,7 @@ async function inicia() {
   let feito = 0; const nomes = ['capim', 'terra', 'folhas', 'onda_n', 'ruido', 'mata', 'ramo', 'casca', 'casca_n', 'arvore_longe'], total = nomes.length + 7, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
   const cena = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 3, 9000), ceu = new Ceu(R, cena, q);
   const L = new T.TextureLoader();
-  const [modelos, barcos, pessoas, arvores, objetos, loja] = await Promise.all([
+  const [modelos, { jet, ...barcos }, pessoas, arvores, objetos, loja] = await Promise.all([
     carregaModelos('carros').then(anda), carregaModelos('barcos').then(anda),
     carregaGente(R, nomeQ !== 'alta').then(anda), carregaArvores().then(anda), carregaObjetos().then(anda), carregaLoja(nomeQ !== 'alta').then(anda), carregaMateriais(R, nomeQ === 'alta' ? 1024 : 512).then(anda), ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
     ...nomes.map(async n => { const t = anda(await L.loadAsync(`tex/${n}.webp`)); t.wrapS = t.wrapT = /folhas|ramo|arvore/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/_n$|ruido/.test(n)) t.colorSpace = T.SRGBColorSpace; tex[n] = t; }),
@@ -46,7 +47,7 @@ async function inicia() {
   const salvo = le(guarda.le(CHAVE)), antigo = salvo || guarda.le('imperio-herdado') ? 0 : herda(guarda.le('imperio-v1')), jogo = new Jogo(salvo);
   if (antigo) { jogo.e.caixa += antigo; guarda.poe('imperio-herdado', '1'); jogo.avisa(`A cidade é outra. Seu jogo anterior virou ${reais(antigo)} em caixa`, 'bom'); }
   await progresso(0.8, 'Chamando os moradores');
-  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos, barcos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q);
+  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos, barcos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q), jets = new Jets(cena, jet);
   agua.esconde.push(...rua.povo.malhas, veic.farol, ...veic.tipos, ...veic.medios, ...veic.longe, cidade.pocas, predios.marca);
   predios.atualiza(jogo);
 
@@ -55,7 +56,7 @@ async function inicia() {
   const A = { x: 10, z: -78, d: innerWidth < 760 ? 330 : 270, g: 0.42, i: 0.36 }, C = { ...A }, foco = new T.Vector3();
   const limita = () => { A.x = Math.min(1250, Math.max(-1250, A.x)); A.z = Math.min(700, Math.max(MZ - 120, A.z)); A.d = Math.min(1500, Math.max(28, A.d)); A.i = Math.min(1.35, Math.max(0.07, A.i)); };
   const poeCam = dt => {
-    if (!mapa) { const g = rua.cam.g, u = rua.dirige ? 45 : 34; rua.camera(cam, dt, ef.novo); foco.set(rua.p.x - Math.sin(g) * u, 0, rua.p.z - Math.cos(g) * u); return; }
+    if (!mapa) { const g = rua.cam.g, u = rua.dirige || rua.pilota ? 45 : 34; rua.camera(cam, dt, ef.novo); foco.set(rua.p.x - Math.sin(g) * u, 0, rua.p.z - Math.cos(g) * u); return; }
     limita(); const k = 1 - Math.exp(-dt * 9); for (const c in A) C[c] += (A[c] - C[c]) * k;
     foco.set(C.x, altura(C.x, C.z) > 0 ? altura(C.x, C.z) : 0, C.z);
     cam.position.set(C.x + Math.sin(C.g) * Math.cos(C.i) * C.d, foco.y + Math.sin(C.i) * C.d + 2, C.z + Math.cos(C.g) * Math.cos(C.i) * C.d);
@@ -91,8 +92,8 @@ async function inicia() {
   });
 
   const atlas = new Atlas(jogo, rua, { ficha: id => ui.abre(null, id), aba: a => ui.abre(a), aerea: () => verMapa(true) });
-  const dorme = () => { $('sono').hidden = false; ui.abre(null); setTimeout(() => { jogo.dorme(); ef.novo = true; predios.atualiza(jogo); ui.pinta(true); salva(); setTimeout(() => $('sono').hidden = true, 300); }, 350); };
-  const age = () => { const a = !mapa && rua.acao(); if (!a) return; const [, t, v] = a; if (t === 'carro') { rua.entra(); ui.abre(null); } else if (t === 'sai') rua.sai(); else if (t === 'dorme') dorme(); else if (t === 'aba') ui.abre(ui.aba === v ? null : v); else ui.abre(null, ui.lote === v ? null : v); };
+  const dorme = i => { $('sono').hidden = false; ui.abre(null); setTimeout(() => { jogo.dorme(i); ef.novo = true; predios.atualiza(jogo); ui.pinta(true); salva(); setTimeout(() => $('sono').hidden = true, 300); }, 350); };
+  const age = () => { const a = !mapa && rua.acao(); if (!a) return; const [, t, v] = a; if (t === 'carro') { rua.entra(); ui.abre(null); } else if (t === 'sai') rua.sai(); else if (t === 'jet') { rua.sobe(); ui.abre(null); } else if (t === 'desce') rua.desce(); else if (t === 'aluga') { const r = jogo.e.jet?.meu ? null : jogo.alugaJet(); if (r) ui.aviso(r, 'ruim'); else { rua.sobe(true); ui.abre(null); } } else if (t === 'dorme') dorme(v); else if (t === 'aba') ui.abre(ui.aba === v ? null : v); else ui.abre(null, ui.lote === v ? null : v); };
   $('acao').onclick = age; $('mapa').onclick = () => mapa ? verMapa(false) : atlas.abre();
 
   // toque e mouse
@@ -118,7 +119,7 @@ async function inicia() {
   addEventListener('keyup', e => tec.delete(e.code)); addEventListener('blur', () => tec.clear());
   const teclado = dt => {
     const e = (a, b) => (tec.has(a) || tec.has(b) ? 1 : 0);
-    if (!mapa) { rua.passo(dt, e('KeyD', 'ArrowRight') - e('KeyA', 'ArrowLeft') + manche.x, e('KeyW', 'ArrowUp') - e('KeyS', 'ArrowDown') - manche.y, tec.has('ShiftLeft') || tec.has('ShiftRight') || Math.hypot(manche.x, manche.y) > 0.97, tec.has('KeyC')); const f = rua.dirige ? Math.min(9, Math.abs(rua.vel) * 0.3) : Math.max(0, rua.amp - 3) * 2.2; if (Math.abs(f - abre) > 0.05) { abre += (f - abre) * Math.min(1, dt * 4); lente(); } return; }
+    if (!mapa) { rua.passo(dt, e('KeyD', 'ArrowRight') - e('KeyA', 'ArrowLeft') + manche.x, e('KeyW', 'ArrowUp') - e('KeyS', 'ArrowDown') - manche.y, tec.has('ShiftLeft') || tec.has('ShiftRight') || Math.hypot(manche.x, manche.y) > 0.97, tec.has('KeyC')); const f = rua.dirige || rua.pilota ? Math.min(9, Math.abs(rua.vel) * 0.3) : Math.max(0, rua.amp - 3) * 2.2; if (Math.abs(f - abre) > 0.05) { abre += (f - abre) * Math.min(1, dt * 4); lente(); } return; }
     const v = C.d * dt * 0.8, x = e('KeyD', 'ArrowRight') - e('KeyA', 'ArrowLeft'), y = e('KeyS', 'ArrowDown') - e('KeyW', 'ArrowUp'), s = Math.sin(C.g), c = Math.cos(C.g);
     A.x += (x * c + y * s) * v; A.z += (-x * s + y * c) * v; A.g += (e('KeyE') - e('KeyQ')) * dt * 1.4; A.i += (e('KeyR') - e('KeyF')) * dt * 0.8;
   };
@@ -129,9 +130,9 @@ async function inicia() {
   const desenha = dt => {
     t += dt; U.uT.value = t; poeCam(dt);
     ceu.hora(horaFixa ?? jogo.hora); const r = mapa ? Math.min(520, Math.max(70, C.d * 0.95)) : 62; ceu.segue(foco, Math.pow(1.25, Math.ceil(Math.log(r) / Math.log(1.25))));
-    cidade.atualiza(cam); predios.perto(cam); ceu.nuvens(false); veic.meuCarro(jogo.e.carro); veic.atualiza(jogo, t, dt * Math.max(ui.vel, ui.vel ? 1 : 0), mapa ? foco : rua.p, mapa ? Math.max(260, C.d * 1.5) : 420, rua.dirige ? jogo.e.carro : null, cam); R.info.reset();
+    cidade.atualiza(cam, t); jets.atualiza(jogo.e.jet?.x !== undefined && jogo.e.jet, t, cam); for (const g of rua.gotas.splice(0)) agua.respinga(...g); agua.mexe(R, dt, mapa ? foco : rua.p, rua.corpos()); predios.perto(cam); ceu.nuvens(false); veic.meuCarro(jogo.e.carro); veic.atualiza(jogo, t, dt * Math.max(ui.vel, ui.vel ? 1 : 0), mapa ? foco : rua.p, mapa ? Math.max(260, C.d * 1.5) : 420, rua.dirige ? jogo.e.carro : null, cam); R.info.reset();
     R.shadowMap.needsUpdate = true; R.shadowMap.autoUpdate = true;
-    if (mapa || terra(rua.p.x, rua.p.z) < 190) agua.reflete(R, cena, cam); ef.pinta(cena, cam, ceu, dt);
+    if (mapa || terra(rua.p.x, rua.p.z) < 190) agua.reflete(R, cena, cam); else agua.u.uAqui.value.set(cam.position.x, cam.position.z); ef.pinta(cena, cam, ceu, dt);
     ui.etiquetas((l, y = 17) => { proj.set(l.x, y, l.z).project(cam); return mapa && proj.z < 1 && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1 && C.d < 520 ? [(proj.x + 1) / 2 * innerWidth, (1 - proj.y) / 2 * innerHeight] : null; });
   };
   const quadro = ms => {
@@ -149,7 +150,7 @@ async function inicia() {
   await progresso(0.88, 'Acendendo o céu');
   ceu.hora(horaFixa ?? jogo.hora); ceu.nuvens(true); ceu.hEnv = null; Object.assign(C, A); desenha(0.016); ceu.hEnv = null;
   await progresso(1); $('hud').hidden = false; ui.pinta(true); $('carga').style.opacity = 0; setTimeout(() => $('carga').remove(), 500);
-  if (par.has('teste')) window.J = { jogo, rua, cena, cidade, veic, ef, atlas, verMapa, age, passa: (n, x = 0, z = 0, k) => { for (let i = 0; i < n; i++) { rua.passo(0.033, x, z, k); rua.gente(0.033, rua.p, cam, true); } }, A, C, R, ceu, ui, predios, desenha, cam, hora: h => { horaFixa = h; ceu.hora(h); ceu.nuvens(true); ceu.hEnv = null; ceu.hora(h); }, pronto: true };
+  if (par.has('teste')) window.J = { agua, U, jogo, rua, cena, cidade, veic, ef, atlas, verMapa, age, passa: (n, x = 0, z = 0, k) => { for (let i = 0; i < n; i++) { rua.passo(0.033, x, z, k); rua.gente(0.033, rua.p, cam, true); } }, A, C, R, ceu, ui, predios, desenha, cam, hora: h => { horaFixa = h; ceu.hora(h); ceu.nuvens(true); ceu.hEnv = null; ceu.hora(h); }, pronto: true };
   if (!par.has('parado')) requestAnimationFrame(ms => { ant = ms; requestAnimationFrame(quadro); });
 }
 inicia().catch(e => { console.error(e); $('cargaT').textContent = 'Não foi possível abrir o jogo. Verifique a conexão e se o navegador tem WebGL 2 ligado, depois recarregue a página.'; });

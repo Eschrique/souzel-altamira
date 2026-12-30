@@ -17,6 +17,16 @@ export const CENTRO = { x: 0, z: -330 }; // quadra da bolsa e corretora
 export const BERCOS = [-160, 0, 160];
 export const FORNECEDOR = { x: 320, z: -156 };
 export const CASA = { x: 80, z: -184, porta: -198 }; // onde o jogador mora, de frente para a avenida de trás
+// casas que se compra. porta: onde se entra; quarto: para onde olha (0 = +z, 1 = +x, 2 = -z, 3 = -x); descanso: a energia com que se acorda. O jogo salvo guarda o número: casa nova entra no fim
+export const CASAS = [
+  { nome: 'Apartamento no Centro', tipo: null, preco: 60000, descanso: 100, x: CASA.x, z: CASA.z, porta: [CASA.x, CASA.porta], texto: 'Pequeno, em cima das lojas e perto do porto.' },
+  { nome: 'Casa térrea na Vila Oeste', tipo: 'terrea', preco: 95000, descanso: 110, x: -583.1, z: -316, quarto: 0, porta: [-585.1, -301.4], texto: 'Varanda, jardim e garagem numa rua calma.' },
+  { nome: 'Casa art déco na praia', tipo: 'deco', preco: 280000, descanso: 120, x: 823.1, z: -424, quarto: 2, porta: [822.7, -438.6], texto: 'Quina redonda, néon e piscina, a três quadras do mar.' },
+  { nome: 'Casa de arcos na Ilha do Farol', tipo: 'mediterranea', preco: 460000, descanso: 130, x: 703, z: 610, quarto: 2, porta: [704.5, 595.4], texto: 'Telha de barro, arcada na frente e piscina nos fundos.' },
+  { nome: 'Casa moderna na Ilha das Garças', tipo: 'moderna', preco: 820000, descanso: 140, x: 482, z: -557, quarto: 0, porta: [480.8, -542.4], texto: 'Dois andares de vidro e madeira ao lado da ponte.' },
+  { nome: 'Vila de vidro na Ilha das Conchas', tipo: 'vila', preco: 2400000, descanso: 160, x: 1002, z: 226, quarto: 1, porta: [1020.8, 229], texto: 'Três volumes em balanço, duas piscinas e vista para a baía.' },
+  { nome: 'Mansão na Ilha do Meio', tipo: 'mansao', preco: 6500000, descanso: 200, x: 902, z: 430, quarto: 1, porta: [919.8, 430], texto: 'Pórtico, duas alas de arcos, fonte e piscina.' },
+];
 const sorte = (c, r, k = 0) => { const s = Math.sin(c * 127.1 + r * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
 const PRACAS = ['6,2', '12,5', '4,5', '9,6', '15,3', '2,2', '16,7'];
 // o que há em cada quadra: com = 4 lotes; misto = 2 lotes e 2 torres; torres; casas; praca; e as especiais
