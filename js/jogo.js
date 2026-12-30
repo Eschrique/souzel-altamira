@@ -14,6 +14,7 @@ import { Rua } from './rua.js';
 import { carregaGente } from './pessoa.js';
 import { carregaArvores } from './arvores.js';
 import { carregaMateriais, carregaObjetos } from './materiais.js';
+import { carregaModelos } from './modelos.js';
 import { carregaLoja } from './loja.js';
 import { UI } from './ui.js';
 
@@ -32,11 +33,11 @@ function progresso(v, t) { $('cargaB').style.transform = `scaleX(${v})`; if (t) 
 async function inicia() {
   const R = new T.WebGLRenderer({ canvas: $('tela'), antialias: false, powerPreference: 'high-performance' });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.NoToneMapping; R.setClearColor(0, 0); R.info.autoReset = false;
-  let feito = 0; const nomes = ['capim', 'terra', 'folhas', 'onda_n', 'ruido', 'mata', 'ramo', 'casca', 'casca_n', 'arvore_longe'], total = nomes.length + 9, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
+  let feito = 0; const nomes = ['capim', 'terra', 'folhas', 'onda_n', 'ruido', 'mata', 'ramo', 'casca', 'casca_n', 'arvore_longe'], total = nomes.length + 7, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
   const cena = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 3, 9000), ceu = new Ceu(R, cena, q);
   const L = new T.TextureLoader();
-  const [modelos, pessoas, arvores, objetos, loja] = await Promise.all([
-    Promise.all(['sedan', 'suv', 'pickup', 'van'].map(async n => { const r = await fetch(`data/carro_${n}_lod.json`); if (!r.ok) throw new Error(`carro ${n}: ${r.status}`); return anda(await r.json()); })),
+  const [modelos, barcos, pessoas, arvores, objetos, loja] = await Promise.all([
+    carregaModelos('carros').then(anda), carregaModelos('barcos').then(anda),
     carregaGente(R, nomeQ !== 'alta').then(anda), carregaArvores().then(anda), carregaObjetos().then(anda), carregaLoja(nomeQ !== 'alta').then(anda), carregaMateriais(R, nomeQ === 'alta' ? 1024 : 512).then(anda), ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
     ...nomes.map(async n => { const t = anda(await L.loadAsync(`tex/${n}.webp`)); t.wrapS = t.wrapT = /folhas|ramo|arvore/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/_n$|ruido/.test(n)) t.colorSpace = T.SRGBColorSpace; tex[n] = t; }),
   ]);
@@ -45,8 +46,8 @@ async function inicia() {
   const salvo = le(guarda.le(CHAVE)), antigo = salvo || guarda.le('imperio-herdado') ? 0 : herda(guarda.le('imperio-v1')), jogo = new Jogo(salvo);
   if (antigo) { jogo.e.caixa += antigo; guarda.poe('imperio-herdado', '1'); jogo.avisa(`A cidade é outra. Seu jogo anterior virou ${reais(antigo)} em caixa`, 'bom'); }
   await progresso(0.8, 'Chamando os moradores');
-  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q);
-  agua.esconde.push(...rua.povo.malhas, veic.farol, ...veic.tipos, ...veic.longe, cidade.pocas, predios.marca);
+  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos, barcos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q);
+  agua.esconde.push(...rua.povo.malhas, veic.farol, ...veic.tipos, ...veic.medios, ...veic.longe, cidade.pocas, predios.marca);
   predios.atualiza(jogo);
 
   // câmera do mapa: alvo suavizado. Na rua quem manda é rua.js
@@ -128,7 +129,7 @@ async function inicia() {
   const desenha = dt => {
     t += dt; U.uT.value = t; poeCam(dt);
     ceu.hora(horaFixa ?? jogo.hora); const r = mapa ? Math.min(520, Math.max(70, C.d * 0.95)) : 62; ceu.segue(foco, Math.pow(1.25, Math.ceil(Math.log(r) / Math.log(1.25))));
-    cidade.atualiza(cam); predios.perto(cam); ceu.nuvens(false); veic.meuCarro(jogo.e.carro, [0, 2, 3, 1][jogo.e.carro.m]); veic.atualiza(jogo, t, dt * Math.max(ui.vel, ui.vel ? 1 : 0), mapa ? foco : rua.p, mapa ? Math.max(260, C.d * 1.5) : 420, rua.dirige ? jogo.e.carro : null, cam); R.info.reset();
+    cidade.atualiza(cam); predios.perto(cam); ceu.nuvens(false); veic.meuCarro(jogo.e.carro); veic.atualiza(jogo, t, dt * Math.max(ui.vel, ui.vel ? 1 : 0), mapa ? foco : rua.p, mapa ? Math.max(260, C.d * 1.5) : 420, rua.dirige ? jogo.e.carro : null, cam); R.info.reset();
     R.shadowMap.needsUpdate = true; R.shadowMap.autoUpdate = true;
     if (mapa || terra(rua.p.x, rua.p.z) < 190) agua.reflete(R, cena, cam); ef.pinta(cena, cam, ceu, dt);
     ui.etiquetas((l, y = 17) => { proj.set(l.x, y, l.z).project(cam); return mapa && proj.z < 1 && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1 && C.d < 520 ? [(proj.x + 1) / 2 * innerWidth, (1 - proj.y) / 2 * innerHeight] : null; });

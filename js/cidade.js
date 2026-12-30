@@ -137,7 +137,7 @@ export function porSetor(geo, lista, m = pecas(), lado = 240) {
 const ponto = () => { const g = new Geo(), e = { c: 0x34383a, m: M.metal }; for (const x of [-1.9, 1.9]) for (const z of [-0.6, 0.6]) g.caixa(0.09, 2.5, 0.09, x, 0, z, e); g.caixa(4.4, 0.12, 1.8, 0, 2.5, 0.05, e); g.caixa(3.7, 0.08, 0.45, 0, 0.45, -0.3, { c: 0x7a5636, m: M.madeira }); g.caixa(3.7, 1.7, 0.03, 0, 0.6, -0.62, { c: 0x59646a, m: M.piso }); g.caixa(1.1, 1.7, 0.1, 2.5, 0.5, 0, { c: 0x9c331b }); g.caixa(0.3, 0.05, 1.2, 0, 2.46, 0, { c: 0xfff0d0, m: M.luz }); return g.fim(); };
 const banca = () => { const g = new Geo(); g.caixa(3.6, 2.5, 2, 0, 0, 0, { c: 0x355f4c, m: M.metal, topo: { c: 0x2a4a3c, m: M.metal } }); g.caixa(3.9, 0.12, 2.9, 0, 2.5, 0.3, { c: 0x2a4a3c, m: M.metal }); g.caixa(3.2, 1.7, 0.1, 0, 0.6, 1.02, { c: 0x4a4d4c, m: M.vitrine }); return g.fim(); };
 
-export function monta(cena, tex, q, arvores, objetos) {
+export function monta(cena, tex, q, arvores, objetos, modelos) {
   const r = dado(42), mC = chao(tex, 1), mT = chao(tex, 0), g = new Geo(), fora = { sol: {}, estacionados: [], lod: [] }, geos = {}, geo = (x, z) => geos[setor(x, z)] ??= new Geo();
   // o que barra a passagem, por quadra: [x0, x1, z0, z1, altura]
   const NOK = (c, l) => c + ',' + l, barra = (x0, x1, z0, z1, h = 30) => { for (let c = Math.floor((x0 + MX) / 80); c <= Math.floor((x1 + MX) / 80); c++) for (let l = Math.floor((-50 - z1) / 80); l <= Math.floor((-50 - z0) / 80); l++) (fora.sol[NOK(c, l)] ??= []).push([x0, x1, z0, z1, h]); };
@@ -216,7 +216,7 @@ export function monta(cena, tex, q, arvores, objetos) {
       if (r() < 0.35) hidr.push([X - 36.5, 0.15, Z + s * 30.4, r() * 6]); if (r() < 0.3) for (let k = 0; k < 2 + r() * 3; k++) sacos.push([X - 4.4 - k * 0.55, 0.15, Z + s * (30.1 + r() * 0.4), r() * 6, null, 0.8 + r() * 0.5]);
       if (r() < 0.35) caixas.push([X + 20.5, 0.15, Z + s * 30.3, s > 0 ? Math.PI : 0]); if (r() < 0.3) for (const k of [-24, -21.6]) mesas.push([X + k, 0.15, Z + s * 28.6, Math.PI / 2 + r() * 0.3]); if (r() < 0.45) for (const k of [-18.5, 18.5]) vasos.push([X + k, 0.15, Z + s * 27.9, r() * 6, null, 1.25]);
       if (r() < 0.14) pontos.push([X + 27, 0.15, Z + s * 29.4, s > 0 ? 0 : Math.PI]); else if (r() < 0.07) bancas.push([X - 27, 0.15, Z + s * 29.7, s > 0 ? Math.PI : 0]);
-      for (const k of [-16, -9, 9, 16]) if (r() < 0.2 && distCidade(XS[c] + s * 9, Z) < 0.5) fora.estacionados.push([XS[c] + s * 4.95, 0.02, Z + k + r(), s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.floor(r() * 4)]);
+      for (const k of [-16, -9, 9, 16]) if (r() < 0.2 && distCidade(XS[c] + s * 9, Z) < 0.5) fora.estacionados.push([XS[c] + s * 4.95, 0.02, Z + k + r(), s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.floor(r() * 7)]);
     }
   }
   for (let x = -700; x <= 360; x += 100) for (let k = 0; k < 4; k++) barreiras.push([x + k * 1.7, 0.02, -20.5, 0]);
@@ -242,7 +242,7 @@ export function monta(cena, tex, q, arvores, objetos) {
   const vila = (x, z, giro) => { const G = geo(x, z); G.caixa(15.4, 1.3, 27, x, -1.15, z, conc); for (const s of casa(G, x, z, r, giro)) barra(...s); };
   for (const s of [-1, 1]) { for (const x of [482, 498, 514, 530, 546]) vila(x, -530 + s * 27, -s); for (const x of [655, 671, 687, 703]) vila(x, 583 + s * 27, -s); }
   { const [x, z] = FAROL, y = altura(x, z - 24); const f = farol().malha(); f.position.set(x, y - 0.1, z - 24); cena.add(f); barra(x - 3, x + 3, z - 27, z - 21, 30); }
-  for (const l of barcos(r)) cena.add(...porSetor(l[0], l[1], lataria()));
+  fora.barcos = barcos(r, modelos).flatMap(([a, b, l]) => { const A = porSetor(a, l, lataria(), 160); return a === b ? (cena.add(...A), []) : porSetor(b, l, lataria(), 160).map((o, i) => (cena.add(A[i], o), [A[i], o])); });
   for (const k in geos) cena.add(geos[k].malha());
   const tp = new Geo(); { let a = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const b = [0.5 * (i / 5) ** 2, i * 1.55, 0]; tp.barra(a, b, 0.34 - i * 0.025, { c: 0x6b5a47, m: M.madeira }); a = b; } }
   const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); fr.frustumCulled = false; cena.add(fr, ...porSetor(tp.fim(), palm));
@@ -250,7 +250,7 @@ export function monta(cena, tex, q, arvores, objetos) {
   const { cheia, foto } = bosque(arvores, tex), tres = l => [0, 1, 2].map(k => l.filter((_, i) => i % 3 === k)); fora.lod = [];
   tres(longe).forEach((l, k) => { const o = copias(foto[k].geo, l, foto[k].mat); o.castShadow = false; o.frustumCulled = false; cena.add(o); });
   tres(perto).forEach((l, k) => { const [A, B] = cheia[k].map(([g, m]) => porSetor(g, l, m, 120)), D = porSetor(foto[k].geo, l, foto[k].mat, 120); D.forEach(o => o.castShadow = false); cena.add(...A, ...B, ...D); A.forEach((a, i) => fora.lod.push([a, B[i], D[i], a.boundingSphere])); });
-  fora.atualiza = cam => { for (const o of fora.miudos) o.visible = cam.position.distanceTo(o.boundingSphere.center) < o.boundingSphere.radius + 35; for (const [a, b, d, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + q.bosque; a.visible = b.visible = p; d.visible = !p; } };
+  fora.atualiza = cam => { for (const [a, b] of fora.barcos) { a.visible = cam.position.distanceTo(b.boundingSphere.center) < b.boundingSphere.radius + 40; b.visible = !a.visible; } for (const o of fora.miudos) o.visible = cam.position.distanceTo(o.boundingSphere.center) < o.boundingSphere.radius + 35; for (const [a, b, d, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + q.bosque; a.visible = b.visible = p; d.visible = !p; } };
   return fora;
 }
 

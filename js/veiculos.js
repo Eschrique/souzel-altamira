@@ -4,29 +4,17 @@ import { Geo, M, copias, lataria, pecas } from './geo.js';
 import { dado, luzes, CORES_CONT } from './cidade.js';
 import { BERCOS, MZ } from './malha.js';
 import { NIVEL } from './agua.js';
+import { CARROS, PINTURAS } from './economia.js';
 
 const alma = (w, h, d, r = 0.05) => { const g = new T.BoxGeometry(w, h, d, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, v = new T.Vector3(), c = new T.Vector3(), k = (a, b) => Math.max(-a / 2 + r, Math.min(a / 2 - r, b)); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); c.set(k(w, v.x), k(h, v.y), k(d, v.z)); v.sub(c); if (v.lengthSq() > 1e-9) { v.normalize(); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(r).add(c); p.setXYZ(i, v.x, v.y, v.z); } } return g; };
-const dec = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
-// aM aqui: 0 peça comum, 0.5 lataria (recebe a cor da instância), 1 vidro, 2 farol, 3 lanterna
-const PARTE = { fundo: [0x0b0b0c, 0], brilho: [0x08090a, 0], plastico: [0x16171a, 0], prata: [0xb4b7bb, 0], refletor: [0x7a0b08, 3], pneu: [0x121212, 0], disco: [0x77797c, 0], grade: [0x0a0b0c, 0], vidro: [0x0b1013, 1], pintura: [0xffffff, 0.5], drl: [0xdfe6ea, 2], farol: [0xc8d0d4, 2], lanterna: [0x6a0a08, 3] };
-function carro(D) {
-  const g = new Geo(), parte = (p, dx = 0, dy = 0, dz = 0, vira = 1) => {
-    const [c, m] = PARTE[p.m] || PARTE.plastico, v = dec(p.p, Int16Array), n = dec(p.n, Int8Array), i = dec(p.i, Uint16Array), b = new T.BufferGeometry(), P = new Float32Array(v.length), N = new Float32Array(v.length);
-    for (let k = 0; k < v.length; k++) { const s = k % 3 === 1 ? 1 : vira; P[k] = v[k] * 1e-4 * s; N[k] = n[k] / 127 * s; }
-    b.setAttribute('position', new T.BufferAttribute(P, 3)); b.setAttribute('normal', new T.BufferAttribute(N, 3)); b.setIndex(new T.BufferAttribute(i, 1)); g.junta(b, dx, dy, dz, { c, m });
-  };
-  D.corpo.forEach(p => parte(p));
-  for (let k = 0; k < 4; k++) for (const p of D.roda) parte(p, D.eixos[k < 2 ? 0 : 1], D.r, (k % 2 ? 1 : -1) * D.bitola, k % 2 ? 1 : -1);
-  return g.fim();
-}
 // de longe um carro é isto: 100 triângulos em vez de 11 mil
-function carroLonge(alto, longo) {
+function carroLonge(alto, longo, L4) {
   const g = new Geo(), B = { c: 0xffffff, m: 0, inst: 1 }, V = { c: 0x0b1013, m: 1 }, pt = { c: 0x141516 }, L = 2.15, W = 0.88, a = 0.92, h = alto, [x0, x1, x2, x3] = longo ? [-2.1, -1.95, 0.75, 1.45] : [-1.75, -1.05, 0.35, 1.1];
   g.caixa(2 * L, 0.6, 2 * W, 0, 0.34, 0, B); g.caixa(2 * L - 0.1, 0.2, 2 * W - 0.1, 0, 0.18, 0, pt);
   const p = (x, y, z) => [x, y, z], z = W - 0.06, w = W - 0.2;
   g.quad(p(x3, a, z), p(x3, a, -z), p(x2, h, -w), p(x2, h, w), V); g.quad(p(x0, a, -z), p(x0, a, z), p(x1, h, w), p(x1, h, -w), V); g.quad(p(x0, a, z), p(x3, a, z), p(x2, h, w), p(x1, h, w), V); g.quad(p(x3, a, -z), p(x0, a, -z), p(x1, h, -w), p(x2, h, -w), V); g.quad(p(x1, h, w), p(x2, h, w), p(x2, h, -w), p(x1, h, -w), B);
   for (const s of [-1, 1]) { for (const x of [-1.35, 1.35]) g.caixa(0.62, 0.62, 0.2, x, 0, s * (W - 0.08), pt); g.caixa(0.05, 0.14, 0.42, L, 0.62, s * 0.6, { c: 0xdfe6ea, m: 2 }); g.caixa(0.05, 0.16, 0.36, -L, 0.66, s * 0.62, { c: 0x6a0a08, m: 3 }); }
-  return g.fim();
+  return g.fim().scale(L4 / 4.3, 1, 1);
 }
 function caminhao() {
   const g = new Geo(), p = (w, h, d, x, y, z, c, m = 0, r = 0.04) => g.junta(alma(w, h, d, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), x, y, z, { c, m }), B = 0x9c331b, pt = 0x17181a, al = 0x9a9da1, cl = 0xe4e2db;
@@ -49,23 +37,27 @@ function navio() { // cargueiro de 118 m, proa em +x; casco lofteado por seçõe
 }
 const O = new T.Object3D(), poe = (m, i, x, y, z, g, s = 1) => { O.position.set(x, y, z); O.rotation.set(0, g, 0); O.scale.setScalar(s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); };
 
+// altura e traseira reta de cada modelo, para a versão de caixa
+const CAIXA = { seda: [1.42], suv: [1.72, 1], picape: [1.95], van: [2.55, 1], hatch: [1.48, 1], cupe: [1.32], perua: [1.45, 1] };
+
 export class Veiculos {
   constructor(cena, modelos, cidade, q) {
     this.cidade = cidade; const r = this.r = dado(9), PT = [0xb9bdc0, 0xe4e4e0, 0x101114, 0x7d1013, 0x173a6e, 0x4b5055, 0x3a4a3c, 0x8a8478];
-    this.tipos = modelos.map(D => { const m = copias(carro(D), [], lataria(), 90); m.setColorAt(0, new T.Color()); m.frustumCulled = false; cena.add(m); return m; });
+    const D = Object.entries(modelos), tr = (g, max) => { const m = copias(g, [], lataria(), max); m.setColorAt(0, new T.Color()); m.frustumCulled = false; cena.add(m); return m; }; this.nomes = D.map(d => d[0]);
+    // três distâncias: inteiro até 22 m, simplificado até 70 m, caixa daí em diante
+    this.tipos = D.map(([, d]) => tr(d.lods[q.fino ? 0 : 1], 24)); this.medios = D.map(([, d]) => tr(d.lods[1], 60)); this.longe = D.map(([k, d]) => { const m = tr(carroLonge(...CAIXA[k], ...(CAIXA[k].length < 2 ? [0] : []), d.L), 200); m.castShadow = false; return m; });
     this.cam = copias(caminhao(), [], lataria(), 60); this.cam.frustumCulled = false; cena.add(this.cam);
     this.farol = luzes([], [1, 0.86, 0.6], 0.4, 200); cena.add(this.farol);
     this.nv = copias(navio(), [], pecas(), 4); this.nv.frustumCulled = false; this.cg = copias(cidade.contGeo, [], pecas(), 1200); this.cg.frustumCulled = false; for (let i = 0; i < 1200; i++) this.cg.setColorAt(i, new T.Color(CORES_CONT[Math.floor(r() * 9)])); cena.add(this.nv, this.cg);
-    this.longe = [[1.42], [1.68, 1], [1.72], [1.95, 1]].map(([a, l]) => { const m = copias(carroLonge(a, l), [], lataria(), 260); m.frustumCulled = false; m.castShadow = false; m.setColorAt(0, new T.Color()); cena.add(m); return m; });
     this.cores = PT.map(c => new T.Color(c)); this.parados = cidade.estacionados.map(e => [...e, this.cores[Math.floor(r() * 8)]]); // junto à calçada
     // o do jogador, um de cada modelo, só o dele visível
-    this.meu = this.tipos.map(t => { const o = copias(t.geometry, [[0, 0, 0, 0, 0x8d2a18]], lataria()); o.frustumCulled = false; o.visible = false; cena.add(o); return o; });
+    this.meu = D.map(([, d]) => { const o = copias(d.lods[0], [[0, 0, 0, 0, 0xffffff]], lataria()); o.frustumCulled = false; o.visible = false; cena.add(o); return o; });
     this.vagas = []; for (let y = 0; y < 3; y++) for (let x = 0; x < 6; x++) for (let z = -3; z <= 3; z++) this.vagas.push([-31 + x * 12.8 + (x > 4 ? -0.2 : 0), 5.7 + y * 2.6, z * 2.5]);
   }
-  meuCarro(c, tipo) { this.meu.forEach((o, i) => { o.visible = !!c && i === tipo; if (o.visible) { poe(o, 0, c.x, 0.02, c.z, c.g); o.instanceMatrix.needsUpdate = true; } }); }
+  meuCarro(c) { const k = c && this.nomes.indexOf(CARROS[c.m].tipo); this.meu.forEach((o, i) => { o.visible = !!c && i === k; if (o.visible) { if (o.cor !== c.cor) { o.cor = c.cor; o.setColorAt(0, new T.Color(PINTURAS[c.cor ?? 0][1])); o.instanceColor.needsUpdate = true; } poe(o, 0, c.x, 0.02, c.z, c.g); o.instanceMatrix.needsUpdate = true; } }); }
   atualiza(jogo, t, dt, foco, alcance, meu, cam) {
-    const n = this.tipos.map(() => 0), nl = [0, 0, 0, 0], F = cam.position; let c = 0, f = 0;
-    const carro = (k, x, z, g, cor) => { const d = Math.hypot(x - F.x, F.y, z - F.z), [m, i] = d < 62 && n[k] < 90 ? [this.tipos[k], n[k]++] : nl[k] < 260 ? [this.longe[k], nl[k]++] : []; if (m) { poe(m, i, x, 0.02, z, g); m.setColorAt(i, cor); } };
+    const n = this.tipos.map(() => 0), nm = n.slice(), nl = n.slice(), F = cam.position; let c = 0, f = 0;
+    const carro = (k, x, z, g, cor) => { const d = Math.hypot(x - F.x, F.y, z - F.z), [m, i] = d < 22 && n[k] < 24 ? [this.tipos[k], n[k]++] : d < 70 && nm[k] < 60 ? [this.medios[k], nm[k]++] : nl[k] < 200 ? [this.longe[k], nl[k]++] : []; if (m) { poe(m, i, x, 0.02, z, g); m.setColorAt(i, cor); } };
     for (const [x, , z, g, k, cor] of this.parados) if (Math.hypot(x - foco.x, z - foco.z) < alcance) carro(k, x, z, g, cor);
     for (const v of jogo.malha.vs) {
       const [x, z, g] = jogo.malha.pose(v); v.g = v.g === undefined ? g : v.g + Math.atan2(Math.sin(g - v.g), Math.cos(g - v.g)) * Math.min(1, dt * 9);
@@ -74,7 +66,7 @@ export class Veiculos {
       if (!v.parado && f < 200) { const d = v.dono ? 13 : 9.5; O.position.set(x + Math.cos(v.g) * d, 0.17, z - Math.sin(v.g) * d); O.rotation.set(0, v.g, 0); O.scale.set(8.5, 1, 3.4); O.updateMatrix(); this.farol.setMatrixAt(f++, O.matrix); }
     }
     if (meu) { O.position.set(meu.x + Math.cos(meu.g) * 9.5, 0.17, meu.z - Math.sin(meu.g) * 9.5); O.rotation.set(0, meu.g, 0); O.scale.set(8.5, 1, 3.4); O.updateMatrix(); this.farol.setMatrixAt(f++, O.matrix); }
-    for (const [l, q] of [[this.tipos, n], [this.longe, nl]]) l.forEach((m, i) => { m.count = q[i]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }); this.cam.count = c; this.cam.instanceMatrix.needsUpdate = true; this.farol.count = f; this.farol.instanceMatrix.needsUpdate = true;
+    for (const [l, q] of [[this.tipos, n], [this.medios, nm], [this.longe, nl]]) l.forEach((m, i) => { m.count = q[i]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }); this.cam.count = c; this.cam.instanceMatrix.needsUpdate = true; this.farol.count = f; this.farol.instanceMatrix.needsUpdate = true;
     this.navios(jogo, t);
   }
   navios(jogo, t) {

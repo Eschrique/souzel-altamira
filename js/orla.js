@@ -41,18 +41,6 @@ function cabine(g, x0, x1, w, y, h, fr, tr, o, janela, teto = o) {
 const tubo = (g, a, b, r, o) => { const [x, y, z] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], c = Math.hypot(x, z), h = c > 1e-6 ? [-z / c, 0, x / c] : [1, 0, 0], l = Math.hypot(c, y), n = [(h[1] * z - h[2] * y) / l, (h[2] * x - h[0] * z) / l, (h[0] * y - h[1] * x) / l]; g.curva((u, v) => { const k = u * Math.PI * 2, C = Math.cos(k) * r, S = Math.sin(k) * r; return [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * v + h[i] * C - n[i] * S); }, 6, 1, o); };
 // guarda-corpo que acompanha a borda
 const guarda = (g, k, t0, t1, alto, n) => LADOS.forEach(l => { const q = (i, h) => { const t = t0 + (t1 - t0) * i / n; return [k.x(t) - 0.08, k.borda(t) + h, Math.max(0, k.meia(t) - 0.1) * l]; }; for (let i = 0; i <= n; i++) { tubo(g, q(i, 0), q(i, alto), 0.018, inox); if (i < n) { tubo(g, q(i, alto), q(i + 1, alto), 0.022, inox); tubo(g, q(i, alto / 2), q(i + 1, alto / 2), 0.012, inox); } } });
-function lancha() {
-  const g = new Geo(), k = casco(8, 2.6, 0.95, 0.45); faixa(g, k, 0, 0.42, fundo); faixa(g, k, 0.42, 0.86, tinta, 4); faixa(g, k, 0.86, 1, branco, 1); popa(g, k, tinta);
-  amurada(g, k, 0, 0.6, 0.24, 0.4, branco); piso(g, k, 0, 0.6, () => 0.4, 0.24, teca, 10); piso(g, k, 0.6, 1, k.borda, 0, branco); anteparo(g, k, 0.6, 0.4);
-  cabine(g, 0.1, 1.3, 1.15, 0.4, 0.95, 0.35, 0.05, branco); g.curva((u, v) => { const a = (u - 0.5) * 2.5; return [0.55 + Math.cos(a) * 0.62 - v * 0.3, 1.32 + v * 0.55, -Math.sin(a) * 0.72 * (1 - 0.1 * v)]; }, 12, 2, fume); g.curva((u, v) => { const a = (0.5 - u) * 2.5; return [0.54 + Math.cos(a) * 0.6 - v * 0.3, 1.32 + v * 0.55, -Math.sin(a) * 0.7 * (1 - 0.1 * v)]; }, 12, 2, fume);
-  for (const z of [-0.42, 0.42]) { const b = new Geo(); cabine(b, -1.05, -0.45, 0.62, 0.4, 0.5, 0, 0, estofo); cabine(b, -1.15, -0.98, 0.6, 0.8, 0.62, 0.02, -0.08, estofo); junta(g, b, z); }
-  cabine(g, -3.4, -2.75, 1.9, 0.4, 0.42, 0, 0, estofo); cabine(g, -3.55, -3.35, 1.9, 0.4, 0.8, 0.05, -0.05, estofo);
-  for (const x of [-1.2, 0.75]) for (const z of [-0.72, 0.72]) tubo(g, [x, 0.4, z], [x - 0.12, 2.42, z * 0.95], 0.03, inox); cabine(g, -1.75, 1.15, 1.95, 2.42, 0.1, 0.05, 0.05, tinta);
-  for (const z of [-0.42, 0.42]) { const m = new Geo(); cabine(m, -4.5, -3.95, 0.46, 0.75, 0.62, 0.1, 0.12, preto); cabine(m, -4.38, -4.08, 0.2, -0.5, 1.3, 0, 0, preto); junta(g, m, z); }
-  guarda(g, k, 0.66, 0.97, 0.42, 5); return g.fim();
-}
-// soma as peças de m em g, deslocadas em z
-function junta(g, m, z) { const b = g.p.length / 3; m.p.forEach((v, i) => g.p.push(i % 3 === 2 ? v + z : v)); for (const a of ['n', 'c', 'u', 'm']) for (const v of m[a]) g[a].push(v); for (const i of m.i) g.i.push(i + b); }
 function veleiro() {
   const g = new Geo(), k = casco(11, 3.3, 1.15, 0.7), my = 14.4; faixa(g, k, 0, 0.46, fundo); faixa(g, k, 0.46, 0.84, branco, 4); faixa(g, k, 0.84, 0.92, tinta, 1); faixa(g, k, 0.92, 1, branco, 1); popa(g, k, branco);
   amurada(g, k, 0, 0.34, 0.5, 0.6, branco); piso(g, k, 0, 0.34, () => 0.6, 0.5, teca, 10); piso(g, k, 0.34, 1, k.borda, 0, teca, 14); anteparo(g, k, 0.34, 0.6);
@@ -72,9 +60,9 @@ function iate() {
   tubo(g, [-4.2, 6.6, 0], [-4.7, 8.4, 0], 0.1, branco); g.junta(new T.SphereGeometry(0.42, 14, 8), -4.2, 7.15, 1, branco); g.junta(new T.SphereGeometry(0.42, 14, 8), -4.2, 7.15, -1, branco); cabine(g, -5.1, -4.1, 1.7, 8.3, 0.14, 0, 0, branco); tubo(g, [-4.7, 8.4, 0.5], [-5.4, 10.6, 0.5], 0.02, branco);
   guarda(g, k, 0.34, 0.985, 0.85, 14); return g.fim();
 }
-// [geometria, lista] de cada barco, espalhados na baía e em volta das ilhas, fora do caminho dos navios
-export function barcos(r) {
-  const l = [[], [], []], cor = [0xeae6da, 0xb9402c, 0x24506e, 0x2f7f78, 0xe0b04a, 0xd6d3c8];
-  for (let i = 0; i < 1500 && l[0].length + l[1].length + l[2].length < 95; i++) { const x = 380 + r() * 900, z = -1050 + r() * 1850, t = terra(x, z), k = r() < 0.5 ? 0 : r() < 0.7 ? 1 : 2; if (t > -11 - k * 4 || t < -120 || distEstrada(x, z) < 32) continue; l[k].push([x, NIVEL - 0.1, z, r() * 6.283, cor[Math.floor(r() * 6)]]); }
-  return [[lancha(), l[0]], [veleiro(), l[1]], [iate(), l[2]]];
+// [perto, longe, lista] de cada barco, espalhados na baía e em volta das ilhas, fora do caminho dos navios. Veleiro e iate são desenhados aqui; os outros são modelos
+export function barcos(r, modelos) {
+  const g = [...Object.values(modelos).map(d => d.lods.map(l => l.translate(0, 0.1, 0))), [veleiro()], [iate()]], l = g.map(() => []), cor = [0xeae6da, 0xb9402c, 0x24506e, 0x2f7f78, 0xe0b04a, 0x14181c]; let n = 0;
+  for (let i = 0; i < 1500 && n < 95; i++) { const x = 380 + r() * 900, z = -1050 + r() * 1850, t = terra(x, z), k = r() < 0.72 ? Math.floor(r() * 4) : r() < 0.6 ? 4 : 5; if (t > -11 - Math.max(0, k - 3) * 4 || t < -120 || distEstrada(x, z) < 32) continue; n++; l[k].push([x, NIVEL - 0.1, z, r() * 6.283, cor[Math.floor(r() * 6)]]); }
+  return g.map(([a, b = a], k) => [a, b, l[k]]);
 }

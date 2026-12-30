@@ -10,7 +10,9 @@ export const PARCELA = 50000, JUROS = 0.01; // empréstimo: valor de cada opera�
 export const CAMINHAO = { custo: 26000, carga: 120, salario: 260 };
 export const NAVIO = { custo: 160000, carga: 480, manut: 900, nivel: 3 };
 export const TAXA = 1.15; // entrega do distribuidor direto na loja, sem armazém nem caminhão
-export const CARROS = [{ nome: 'Sedã usado', custo: 18000, vmax: 26, tipo: 0 }, { nome: 'Picape', custo: 65000, vmax: 32, tipo: 2 }, { nome: 'Van', custo: 48000, vmax: 26, tipo: 3 }, { nome: 'SUV de luxo', custo: 180000, vmax: 42, tipo: 1 }];
+// a ordem é a do jogo salvo: modelo novo entra no fim
+export const CARROS = [{ nome: 'Sedã usado', custo: 18000, vmax: 26, tipo: 'seda' }, { nome: 'Picape', custo: 65000, vmax: 32, tipo: 'picape' }, { nome: 'Van', custo: 48000, vmax: 26, tipo: 'van' }, { nome: 'SUV de luxo', custo: 180000, vmax: 42, tipo: 'suv' }, { nome: 'Hatch esportivo', custo: 85000, vmax: 38, tipo: 'hatch' }, { nome: 'Perua', custo: 58000, vmax: 34, tipo: 'perua' }, { nome: 'Cupê grã-turismo', custo: 420000, vmax: 54, tipo: 'cupe' }];
+export const PINTURAS = [['Vinho', 0x8d2a18], ['Preto', 0x101114], ['Branco', 0xe4e4e0], ['Prata', 0xb9bdc0], ['Azul', 0x173a6e], ['Amarelo', 0xd9a514], ['Turquesa', 0x2a9d96], ['Rosa', 0xd9778f]], PINTURA = 1500;
 export const PORTOS = {
   santos: { nome: 'Santos', fator: 1.36, dias: 1 },
   roterda: { nome: 'Roterdã', fator: 1.62, dias: 2 },
@@ -199,6 +201,7 @@ export class Jogo {
   }
   compraCarro(m) { if (this.e.carro?.m === m) return 'Você já tem esse carro'; const v = CARROS[m].custo - (this.e.carro ? CARROS[this.e.carro.m].custo * 0.6 : 0); if (this.e.caixa < v) return 'Falta dinheiro para o carro'; this.e.caixa -= v; this.e.carro = { ...this.e.carro, m }; }
   come(preco, e) { if (this.e.energia > 95) return 'Você está sem fome'; if (!this.gasta(preco, 'manut')) return 'Falta dinheiro'; this.e.energia = Math.min(100, this.e.energia + e); }
+  pintaCarro(c) { if (!this.e.carro || (this.e.carro.cor ?? 0) === c) return 'O carro já é dessa cor'; if (this.e.caixa < PINTURA) return 'Falta dinheiro para a pintura'; this.e.caixa -= PINTURA; this.e.carro.cor = c; }
   dorme() { const d = this.hora < 7 ? 7 - this.hora : 31 - this.hora; this.dentro = null; this.tick(d * DIA / 24); this.e.energia = 100; }
   compraNavio() {
     if (this.nivel < NAVIO.nivel) return `Libera no nível ${NIVEIS[NAVIO.nivel - 1].nome}`;

@@ -134,7 +134,17 @@ vec3 sala(vec2 p,vec2 t,float fundo,vec3 d,float h,out float cr){vec3 q=vec3((d.
 // pintura brilhante de carros e barcos. aM: 0 peça comum, 0.5 recebe a cor da instância, 1 vidro, 2 farol, 3 lanterna
 let pint;
 export const lataria = () => pint ??= gancho(new T.MeshPhysicalMaterial({ shadowSide: T.DoubleSide, vertexColors: true, roughness: 0.38, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 }), 'lataria', sh => {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aM;varying float vM;').replace('#include <color_vertex>', `vM=aM;vColor=color;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aM;attribute vec2 aR;varying float vM;')
+    // a roda gira pelo que o carro andou no próprio rumo
+    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+#ifdef USE_INSTANCING
+ mat2 gr=mat2(1.);if(aR.y>.01){float a=mod(dot(instanceMatrix[3].xyz,instanceMatrix[0].xyz)/aR.y,6.2831853);gr=mat2(cos(a),-sin(a),sin(a),cos(a));objectNormal.xy=gr*objectNormal.xy;}
+#endif`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+ if(aR.y>.01)transformed.xy=aR+gr*(transformed.xy-aR);
+#endif`)
+    .replace('#include <color_vertex>', `vM=aM;vColor=color;
 #ifdef USE_INSTANCING_COLOR
  if(abs(aM-.5)<.1)vColor*=instanceColor;
 #endif`);
