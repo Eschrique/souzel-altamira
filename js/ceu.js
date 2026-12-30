@@ -37,12 +37,14 @@ export const sombraSuave = { n: 16 };
 C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('float getShadow( sampler2D shadowMap', `
  vec2 vogel(int i,int n,float g){float r=sqrt((float(i)+.5)/float(n)),t=float(i)*2.3999632+g;return vec2(cos(t),sin(t))*r;}
  float getShadow(sampler2D sm,vec2 tam,float forca,float bias,float raio,vec4 c){c.xyz/=c.w;c.z+=bias;
+  // inclinação da superfície vista do sol: cada leitura compara com a altura certa e a folga pode ser de centímetros
+  vec3 dx=dFdx(c.xyz),dy=dFdy(c.xyz);float det=dx.x*dy.y-dx.y*dy.x;vec2 inc=abs(det)>1e-14?clamp(vec2(dy.y*dx.z-dx.y*dy.z,dx.x*dy.z-dy.x*dx.z)/det,-1.,1.):vec2(0.),o;
   if(c.x<0.||c.x>1.||c.y<0.||c.y>1.||c.z>1.)return 1.;
   float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832,soma=0.,q=0.;vec2 t=1./tam;
-  for(int i=0;i<8;i++){float z=unpackRGBAToDepth(texture2D(sm,c.xy+vogel(i,8,g)*t*raio*5.));if(z<c.z){soma+=z;q+=1.;}}
+  for(int i=0;i<8;i++){o=vogel(i,8,g)*t*max(1.3,raio*5.);float z=unpackRGBAToDepth(texture2D(sm,c.xy+o));if(z<c.z+dot(o,inc)){soma+=z;q+=1.;}}
   if(q<.5)return 1.;
-  float pen=clamp((c.z-soma/q)*raio*330.,1.1,raio*5.),s=0.;
-  for(int i=0;i<N_SOMBRA;i++)s+=step(c.z,unpackRGBAToDepth(texture2D(sm,c.xy+vogel(i,N_SOMBRA,g)*t*pen)));
+  float pen=clamp((c.z-soma/q)*raio*330.,1.3,max(1.3,raio*5.)),s=0.;
+  for(int i=0;i<N_SOMBRA;i++){o=vogel(i,N_SOMBRA,g)*t*pen;s+=step(c.z+dot(o,inc),unpackRGBAToDepth(texture2D(sm,c.xy+o)));}
   s/=float(N_SOMBRA);vec2 b=smoothstep(.44,.5,abs(c.xy-.5));return mix(mix(1.,s,forca),1.,max(b.x,b.y));}
  float getShadowOriginal( sampler2D shadowMap`);
 
@@ -124,7 +126,7 @@ export class Ceu {
     const domo = env => new T.Mesh(new T.SphereGeometry(1, 32, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { ...U, uH1: { value: null }, uH2: { value: null }, uHm: { value: 0 }, uG1: { value: 1 }, uG2: { value: 1 } }, fragmentShader: DOMO(env), vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;gl_Position.z=p.w*.999999;}' }));
     this.domo = domo(false); this.domo.frustumCulled = false; this.domo.renderOrder = 5; cena.add(this.domo);
     this.sEnv = new T.Scene(); this.dEnv = domo(true); this.sEnv.add(this.dEnv); this.pm = new T.PMREMGenerator(R);
-    const s = this.sol = new T.DirectionalLight(0xffffff, 1); s.castShadow = true; s.shadow.mapSize.set(q.sombra, q.sombra); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.12; s.shadow.radius = 2.2; cena.add(s, s.target);
+    const s = this.sol = new T.DirectionalLight(0xffffff, 1); s.castShadow = true; s.shadow.mapSize.set(q.sombra, q.sombra); s.shadow.radius = 2.2 * q.sombra / 4096; /* mesma penumbra em metros em toda qualidade */ cena.add(s, s.target);
     cena.environmentIntensity = 0.62; cena.fog = new T.Fog(0xffffff, 1, 2); this.faixa = 0; this.qual = 0; this.hEnv = null; this.mist = 0; this.exp = 1;
   }
 
@@ -184,7 +186,7 @@ export class Ceu {
   // a caixa de sombra acompanha o foco da câmera, presa à grade do mapa para não tremer
   segue(foco, raio) {
     const c = this.sol.shadow.camera, d = U.uSol.value;
-    if (c.right !== raio) { c.left = c.bottom = -raio; c.right = c.top = raio; c.near = 10; c.far = 1700; c.updateProjectionMatrix(); this.sol.shadow.normalBias = raio / this.q.sombra * 1.6; }
+    if (c.right !== raio) { c.left = c.bottom = -raio; c.right = c.top = raio; c.near = 10; c.far = 1700; c.updateProjectionMatrix(); this.sol.shadow.normalBias = raio / this.q.sombra * 1.6; this.sol.shadow.bias = -(0.05 + raio * 0.0008) / (c.far - c.near); }
     const g = 2 * raio / this.q.sombra * 4, f = foco.clone();
     const x = new T.Vector3(0, 1, 0).cross(d).normalize(), y = d.clone().cross(x), px = f.dot(x), py = f.dot(y);
     f.addScaledVector(x, Math.round(px / g) * g - px).addScaledVector(y, Math.round(py / g) * g - py);

@@ -44,6 +44,12 @@ export class Geo {
     if (g.index) for (const i of g.index.array) this.i.push(i + k); else for (let i = 0; i < P.count; i++) this.i.push(i + k);
     return this;
   }
+  // superfície curva: f(u, v) devolve o ponto, u e v de 0 a 1; a frente é o lado de onde u vai para a direita e v para cima
+  curva(f, nu, nv, o) {
+    const g = new T.PlaneGeometry(1, 1, nu, nv), P = g.attributes.position, N = g.attributes.normal, a = new T.Vector3(), b = new T.Vector3(), e = 0.004, d = (u, v, u2, v2, w) => { const p = f(u, v), q = f(u2, v2); return w.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); };
+    for (let i = 0; i < P.count; i++) { const u = P.getX(i) + 0.5, v = P.getY(i) + 0.5, U0 = Math.max(e, Math.min(1 - e, u)), V0 = Math.max(e, Math.min(1 - e, v)); d(U0 - e, V0, U0 + e, V0, a); d(U0, V0 - e, U0, V0 + e, b); a.cross(b).normalize(); P.setXYZ(i, ...f(u, v)); N.setXYZ(i, a.x, a.y, a.z); }
+    return this.junta(g, 0, 0, 0, o);
+  }
   barra(a, b, r, o) { // perfil quadrado entre dois pontos
     const A = new T.Vector3(...a), B = new T.Vector3(...b), L = A.distanceTo(B), g = new T.BoxGeometry(r, L, r).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize())), m = A.add(B).multiplyScalar(0.5);
     return this.junta(g, m.x, m.y, m.z, o);
@@ -125,6 +131,16 @@ vec3 sala(vec2 p,vec2 t,float fundo,vec3 d,float h,out float cr){vec3 q=vec3((d.
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=gL;');
   });
 }
+// pintura brilhante de carros e barcos. aM: 0 peça comum, 0.5 recebe a cor da instância, 1 vidro, 2 farol, 3 lanterna
+let pint;
+export const lataria = () => pint ??= gancho(new T.MeshPhysicalMaterial({ shadowSide: T.DoubleSide, vertexColors: true, roughness: 0.38, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 }), 'lataria', sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aM;varying float vM;').replace('#include <color_vertex>', `vM=aM;vColor=color;
+#ifdef USE_INSTANCING_COLOR
+ if(abs(aM-.5)<.1)vColor*=instanceColor;
+#endif`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=abs(vM-1.)<.2?.04:abs(vM-.5)<.1?.34:.6;')
+    .replace('#include <emissivemap_fragment>', 'if(vM>1.6)totalEmissiveRadiance+=(vM>2.5?vec3(.9,.03,.01):vec3(1.,.9,.7)*4.)*(uNoite+.02);\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uNoite*.09;');
+});
 // cópias da mesma peça num desenho só. lista: [x, y, z, giro, cor?, escala?]
 const O = new T.Object3D();
 export function copias(geo, lista, m = pecas(), max = lista.length) {

@@ -22,7 +22,7 @@ const guarda = { le: k => { try { return localStorage.getItem(k); } catch { retu
 const QUAL = {
   alta: { nuvem: 768, faixas: 40, sombra: 4096, nS: 16, reflexo: 0.6, msaa: 4, ao: 14, vol: 22, movimento: 1, bloom: 1, bosque: 25, arvores: 5000, gente: 110, escala: 1.5, fino: 1 },
   media: { nuvem: 512, faixas: 40, sombra: 2048, nS: 10, reflexo: 0.4, msaa: 2, ao: 8, vol: 12, movimento: 1, bloom: 1, bosque: 10, arvores: 2600, gente: 70, escala: 1.25, fino: 1 },
-  baixa: { nuvem: 256, faixas: 24, sombra: 1024, nS: 6, reflexo: 0, msaa: 0, ao: 5, vol: 0, movimento: 0, bloom: 0, bosque: -30, arvores: 1000, gente: 30, escala: 1 },
+  baixa: { nuvem: 256, faixas: 24, sombra: 2048, nS: 6, reflexo: 0, msaa: 0, ao: 5, vol: 0, movimento: 0, bloom: 0, bosque: -30, arvores: 1000, gente: 30, escala: 1 },
 };
 const nomeQ = [par.get('q'), guarda.le('imperio-q')].find(k => QUAL[k]) || (matchMedia('(pointer:coarse)').matches ? 'media' : 'alta'), q = QUAL[nomeQ];
 sombraSuave.n = q.nS;

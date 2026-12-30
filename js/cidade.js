@@ -1,7 +1,7 @@
 // O mundo fixo: relevo, ruas, cais, prédios da cidade, árvores, postes, contêineres
 import * as T from './vendor/three.module.min.js';
 import { U, gancho } from './ceu.js';
-import { Geo, M, copias, pecas } from './geo.js';
+import { Geo, M, copias, lataria, pecas } from './geo.js';
 import { torre, casa, hotel } from './fachada.js';
 import { XS, ZS, MX, MZ, CAIS, LOTES, BERCOS, FORNECEDOR, CENTRO, CASA, ESTRADAS, quadra, urbana } from './malha.js';
 import { NIVEL, ILHAS, FAROL, altura, terra, distCidade, distEstrada, fbm } from './mapa.js';
@@ -242,7 +242,7 @@ export function monta(cena, tex, q, arvores, objetos) {
   const vila = (x, z, giro) => { const G = geo(x, z); G.caixa(15.4, 1.3, 27, x, -1.15, z, conc); for (const s of casa(G, x, z, r, giro)) barra(...s); };
   for (const s of [-1, 1]) { for (const x of [482, 498, 514, 530, 546]) vila(x, -530 + s * 27, -s); for (const x of [655, 671, 687, 703]) vila(x, 583 + s * 27, -s); }
   { const [x, z] = FAROL, y = altura(x, z - 24); const f = farol().malha(); f.position.set(x, y - 0.1, z - 24); cena.add(f); barra(x - 3, x + 3, z - 27, z - 21, 30); }
-  for (const l of barcos(r)) cena.add(...porSetor(l[0], l[1]));
+  for (const l of barcos(r)) cena.add(...porSetor(l[0], l[1], lataria()));
   for (const k in geos) cena.add(geos[k].malha());
   const tp = new Geo(); { let a = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const b = [0.5 * (i / 5) ** 2, i * 1.55, 0]; tp.barra(a, b, 0.34 - i * 0.025, { c: 0x6b5a47, m: M.madeira }); a = b; } }
   const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); fr.frustumCulled = false; cena.add(fr, ...porSetor(tp.fim(), palm));

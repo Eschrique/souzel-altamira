@@ -1,7 +1,6 @@
 // Carros, caminhões, navios e pedestres, todos por instâncias
 import * as T from './vendor/three.module.min.js';
-import { U, gancho } from './ceu.js';
-import { Geo, M, copias, pecas } from './geo.js';
+import { Geo, M, copias, lataria, pecas } from './geo.js';
 import { dado, luzes, CORES_CONT } from './cidade.js';
 import { BERCOS, MZ } from './malha.js';
 import { NIVEL } from './agua.js';
@@ -29,15 +28,6 @@ function carroLonge(alto, longo) {
   for (const s of [-1, 1]) { for (const x of [-1.35, 1.35]) g.caixa(0.62, 0.62, 0.2, x, 0, s * (W - 0.08), pt); g.caixa(0.05, 0.14, 0.42, L, 0.62, s * 0.6, { c: 0xdfe6ea, m: 2 }); g.caixa(0.05, 0.16, 0.36, -L, 0.66, s * 0.62, { c: 0x6a0a08, m: 3 }); }
   return g.fim();
 }
-let pint;
-const lataria = () => pint ??= gancho(new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 }), 'lataria', sh => {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aM;varying float vM;').replace('#include <color_vertex>', `vM=aM;vColor=color;
-#ifdef USE_INSTANCING_COLOR
- if(abs(aM-.5)<.1)vColor*=instanceColor;
-#endif`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=abs(vM-1.)<.2?.04:abs(vM-.5)<.1?.34:.6;')
-    .replace('#include <emissivemap_fragment>', 'if(vM>1.6)totalEmissiveRadiance+=(vM>2.5?vec3(.9,.03,.01):vec3(1.,.9,.7)*4.)*(uNoite+.02);\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uNoite*.09;');
-});
 function caminhao() {
   const g = new Geo(), p = (w, h, d, x, y, z, c, m = 0, r = 0.04) => g.junta(alma(w, h, d, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), x, y, z, { c, m }), B = 0x9c331b, pt = 0x17181a, al = 0x9a9da1, cl = 0xe4e2db;
   p(1.75, 1.05, 2.36, 3.36, 1.45, 0, B, 0, 0.14); { const h = alma(1.6, 1.22, 2.28, 0.16), q = h.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i) + 0.61; if (q.getX(i) > 0) q.setX(i, q.getX(i) - y * 0.17); } h.computeVertexNormals(); g.junta(h, 3.38, 2.36, 0, { c: B }); }
