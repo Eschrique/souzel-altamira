@@ -2,7 +2,7 @@
 // Cada desenho devolve o que barra a passagem: [x0, x1, z0, z1, altura]
 import { Geo, M } from './geo.js';
 
-const br = { c: 0xf0ece2, m: M.reboco }, conc = { c: 0xa9a59b, m: M.concreto }, laje = { c: 0xe9e5da, m: M.concreto }, mad = { c: 0x9a6a42, m: M.madeira }, preto = { c: 0x23272a, m: M.liso }, vidro = { c: 0x4d6468, m: M.vidro }, guarda = { c: 0xa9ccd0 }, sebe = { c: 0x3a5a2a, m: M.liso }, grama = { c: 0x55742f, m: M.liso }, quente = { c: 0xffd9a0, m: M.luz }, agua = { c: 0x2fb3bd, m: M.piso }, deque = { c: 0xb08a62, m: M.madeira };
+const br = { c: 0xf0ece2, m: M.reboco }, conc = { c: 0xa9a59b, m: M.concreto }, laje = { c: 0xe9e5da, m: M.concreto }, mad = { c: 0x9a6a42, m: M.madeira }, preto = { c: 0x23272a, m: M.liso }, vidro = { c: 0x4d6468, m: M.vidro }, guarda = { c: 0xa9ccd0 }, sebe = { c: 0x4a6b30, m: M.folha }, grama = { c: 0x5f7a38, m: M.folha }, quente = { c: 0xffd9a0, m: M.luz }, agua = { c: 0x2fb3bd, m: M.piso }, deque = { c: 0xb08a62, m: M.madeira };
 const pega = (l, r) => l[Math.floor(r() * l.length)], PASTEL = [0xf0d9c4, 0xcfe3dc, 0xf3e7c6, 0xd5e1ec, 0xefd3d4, 0xf0ece2, 0xe3ebcd, 0xf2c9a8];
 // pano de vidro de chão a teto, em n folhas; a frente é +z, ou +x com lado = true
 function pano(g, x, y, z, w, h, n = Math.max(1, Math.round(w / 1.6)), lado = 0) {
@@ -22,7 +22,7 @@ function arcos(g, x, z, n, v, pilar, alto, topo, o, esp = 0.35) {
   const L = n * v + (n + 1) * pilar, x0 = x - L / 2, R = v / 2; for (let i = 0; i <= n; i++) { const a = x0 + pilar / 2 + i * (v + pilar); g.caixa(pilar, topo - 0.2, esp, a, 0.2, z, o); g.caixa(pilar + 0.14, 0.16, esp + 0.14, a, alto - 0.1, z, br); g.caixa(pilar + 0.14, 0.24, esp + 0.14, a, 0.2, z, br); }
   for (let i = 0; i < n; i++) { const c = x0 + pilar + R + i * (v + pilar), N = 14; for (let k = 0; k < N; k++) { const A = Math.PI * (1 - k / N), B = Math.PI * (1 - (k + 1) / N), a = [c + Math.cos(A) * R, alto + Math.sin(A) * R], b = [c + Math.cos(B) * R, alto + Math.sin(B) * R], f = z + esp / 2, t = z - esp / 2; g.quad([a[0], a[1], f], [b[0], b[1], f], [b[0], topo, f], [a[0], topo, f], o); g.quad([b[0], b[1], t], [a[0], a[1], t], [a[0], topo, t], [b[0], topo, t], o); g.quad([a[0], a[1], t], [b[0], b[1], t], [b[0], b[1], f], [a[0], a[1], f], o); } }
 }
-const vaso = (g, x, z, k = 1) => { g.cil(0.24 * k, 0.5 * k, x, 0.2, z, { c: 0xb5623c, m: M.liso }, 0.32 * k, 12); g.cil(0.1 * k, 0.75 * k, x, 0.6 * k, z, sebe, 0.42 * k, 8); };
+const vaso = (g, x, z, k = 1) => { g.cil(0.24 * k, 0.5 * k, x, 0.2, z, { c: 0xb5623c, m: M.liso }, 0.32 * k, 12); for (const [a, h, y, b] of [[0.2, 0.2, 0.66, 0.38], [0.38, 0.26, 0.86, 0.38], [0.38, 0.2, 1.12, 0.18]]) g.cil(a * k, h * k, x, y * k, z, sebe, b * k, 12); };
 const piscina = (g, x, z, w, d) => { g.caixa(w + 2.4, 0.06, d + 2.4, x, 0.16, z, deque); g.caixa(w + 0.5, 0.1, d + 0.5, x, 0.16, z, br); g.caixa(w, 0.03, d, x, 0.245, z, agua); };
 const cadeira = (g, x, z) => { g.caixa(0.7, 0.1, 1.9, x, 0.5, z, br); g.quad([x - 0.35, 0.6, z - 0.5], [x + 0.35, 0.6, z - 0.5], [x + 0.35, 1.15, z - 1.1], [x - 0.35, 1.15, z - 1.1], br); for (const a of [-0.28, 0.28]) for (const b of [-0.8, 0.8]) g.caixa(0.06, 0.32, 0.06, x + a, 0.2, z + b, mad); };
 const LUZ = (g, x, z) => { g.cil(0.05, 0.6, x, 0.18, z, preto, 0.05, 6); g.cil(0.08, 0.12, x, 0.72, z, quente, 0.08, 8); };
@@ -69,7 +69,7 @@ function deco(g, r) {
   // vidro curvo na quina
   for (const y of [0.95, 4.1]) { g.curva((u, v) => { const a = Math.PI * (1 - u * 0.5); return [-7 + R + Math.cos(a) * (R + 0.04), y + v * 1.75, 2.4 - R + Math.sin(a) * (R + 0.04)]; }, 14, 1, { ...vidro }); for (let i = 0; i <= 4; i++) { const a = Math.PI * (1 - i / 8); g.caixa(0.08, 1.75, 0.08, -7 + R + Math.cos(a) * (R + 0.05), y, 2.4 - R + Math.sin(a) * (R + 0.05), br); } }
   janela(g, -2.7, 0.95, 2.4, 2.4, 1.75); janela(g, -2.7, 4.1, 2.4, 2.4, 1.75); g.caixa(2.3, 8.4, 0.7, 0.5, 0.18, 2.5, p); for (const x of [-0.3, 0.5, 1.3]) g.caixa(0.22, 8.9 - Math.abs(x - 0.5), 0.2, x, 0.18, 2.92, q); porta(g, 0.4, 3.06); g.caixa(2.8, 0.16, 1.5, 0.4, 2.75, 3.4, br); for (const y of [4.3, 5.5]) g.junta(new Geo().cil(0.42, 0.1, 0, 0, 0, vidro, 0.42, 20).fim(), 1.95, y, 2.42, vidro, 'z');
-  g.caixa(4.8, 3.1, 6.6, 4.9, 0.18, -2.4, p); g.caixa(5, 0.16, 7.2, 4.9, 3.28, -2.2, br); garagem(g, 4.9, 0.96, 3, { c: f, m: M.rolo }); g.caixa(0.07, 7.6, 0.07, 1.78, 0.6, 2.9, { c: 0xff5f7e, m: M.luz }); g.caixa(0.07, 7.6, 0.07, -0.78, 0.6, 2.9, { c: 0xff5f7e, m: M.luz }); piscina(g, -2, -9.9, 6, 3); vaso(g, 2.4, 2.2); vaso(g, -1.2, 3.4);
+  g.caixa(4.8, 3.1, 6.6, 4.9, 0.18, -2.4, p); g.caixa(5, 0.16, 7.2, 4.9, 3.28, -2.2, br); garagem(g, 4.9, 0.96, 3, { c: f, m: M.rolo }); g.caixa(0.07, 7.6, 0.07, 1.78, 0.6, 2.9, { c: 0xff2f66, m: M.luz }); g.caixa(0.07, 7.6, 0.07, -0.78, 0.6, 2.9, { c: 0xff2f66, m: M.luz }); piscina(g, -2, -9.9, 6, 3); vaso(g, 2.4, 2.2); vaso(g, -1.2, 3.4);
   return [...sol, [-7, 2.6, -6.2, 2.6, 7.4], [2.5, 7.3, -5.7, 0.9, 3.4]];
 }
 // terreno de 30 por 36 m: três volumes em balanço, vidro inteiro, deque e piscina de borda na frente

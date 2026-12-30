@@ -3,7 +3,7 @@ import * as T from './vendor/three.module.min.js';
 import { U, gancho } from './ceu.js';
 import { MATERIAL } from './materiais.js';
 
-export const M = { liso: 0, metal: 1, reboco: 2, janelas: 3, vitrine: 4, telha: 5, concreto: 6, luz: 7, container: 8, tijolo: 9, vidro: 10, madeira: 11, fita: 12, tijanela: 13, rolo: 14, piso: 15 };
+export const M = { liso: 0, metal: 1, reboco: 2, janelas: 3, vitrine: 4, telha: 5, concreto: 6, luz: 7, container: 8, tijolo: 9, vidro: 10, madeira: 11, fita: 12, tijanela: 13, rolo: 14, piso: 15, folha: 16 };
 const cor = new T.Color();
 export class Geo {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.m = []; this.i = []; }
@@ -98,13 +98,13 @@ vec3 sala(vec2 p,vec2 t,float fundo,vec3 d,float h,out float cr){vec3 q=vec3((d.
  vec2 w=fwidth(vU)+1e-4;float px=max(w.x,w.y);vec3 rd=texture2D(uRuido,vU*.041+vS).rgb,rf=texture2D(uRuido,vU*.31+vS*.7).rgb;float suj=rd.r*.65+rf.g*.35;
  if(vM<.5){diffuseColor.rgb*=.88+.2*suj;gR=.55;}
  else if(vM<1.5){float f=fract(vU.x*3.2),s=1.-smoothstep(.1,.5,w.x*3.2);gH=smoothstep(.0,.22,f)*smoothstep(.62,.4,f)*.035*s;diffuseColor.rgb*=mix(.93,.80+.24*smoothstep(.0,.3,f)*smoothstep(.7,.4,f),s)*(.78+.36*suj);float fr=smoothstep(.62,.8,rd.b*.7+rf.r*.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.09,.045),fr*.55);gR=.42+.35*fr;}
- else if(vM<2.5){diffuseColor.rgb*=foto(vU/2.4+vS,h21(vec2(floor(vS*3.),1.))>.5?0.:10.,.5,gR)*(.88+.2*suj);float esc=texture2D(uRuido,vec2(vU.x*.35+vS,vU.y*.012)).g;diffuseColor.rgb*=1.-.08*smoothstep(.5,.75,esc)*smoothstep(0.,1.5,vU.y);diffuseColor.rgb*=mix(.84,1.,smoothstep(0.,.9,vU.y+rf.r*.5));}
+ else if(vM<2.5){diffuseColor.rgb*=mix(vec3(1.),foto(vU/2.4+vS,h21(vec2(floor(vS*3.),1.))>.5?0.:10.,.28,gR),.28)*(.93+.12*suj);float esc=texture2D(uRuido,vec2(vU.x*.35+vS,vU.y*.012)).g;diffuseColor.rgb*=1.-.08*smoothstep(.5,.75,esc)*smoothstep(0.,1.5,vU.y);diffuseColor.rgb*=mix(.84,1.,smoothstep(0.,.9,vU.y+rf.r*.5));}
  else if(vM<3.5||(vM>9.5&&vM<10.5)||(vM>11.5&&vM<13.5)){bool cort=vM>9.5&&vM<10.5,ft=vM>11.5&&vM<12.5,tij=vM>12.5;vec2 cel=cort?vec2(1.6,3.4):ft?vec2(5.2,3.3):vec2(3.1,3.3),q=vU/cel,id=floor(q),f=fract(q);vec2 a=w/cel;
   vec4 ab=cort?vec4(.03,.10,.97,.95):ft?vec4(.02,.34,.98,.86):vec4(.23,.27,.77,.84);float re=cort?.05:.24;vec3 d=olha(vMundo);vec2 f2=f+d.xy/d.z*re/cel;
   float j=faixa(f.x,ab.x,ab.z,a.x)*faixa(f.y,ab.y,ab.w,a.y),v=j*faixa(f2.x,ab.x,ab.z,a.x)*faixa(f2.y,ab.y,ab.w,a.y),longe=smoothstep(.3,.8,max(a.x,a.y));
   float h=h21(id+floor(vS*7.)),pers=smoothstep(.45,.95,h)*step(ab.w-h*.42,f2.y)*(cort?.4:1.);
   // parede
-  diffuseColor.rgb*=.88+.18*suj;float rp=.84;if(!cort){bool mis=h21(vec2(floor(vS*3.),4.))>.6;diffuseColor.rgb*=tij?foto(vU/(mis?1.7:1.),mis?9.:1.,1.,rp):ft?foto(vU/2.6+vS,2.,.8,rp):foto(vU/2.4+vS,mis?0.:10.,.5,rp);gM*=1.-j;}
+  diffuseColor.rgb*=.88+.18*suj;float rp=.84;if(!cort){bool mis=h21(vec2(floor(vS*3.),4.))>.6;diffuseColor.rgb*=tij?foto(vU/(mis?1.7:1.),mis?9.:1.,1.,rp):ft?foto(vU/2.6+vS,2.,.8,rp):mix(vec3(1.),foto(vU/2.4+vS,mis?0.:10.,.28,rp),.3);gM*=1.-j;}
   if(!cort){float esc=texture2D(uRuido,vec2(vU.x*.35+vS,vU.y*.012)).g;diffuseColor.rgb*=1.-(tij?.14:.05)*smoothstep(.5,.75,esc);float mx=faixa(f.x,ab.x-.03,ab.z+.03,a.x),pe=mx*faixa(f.y,ab.y-.045,ab.y,a.y)*(1.-longe),so=mx*faixa(f.y,ab.y-.15,ab.y-.045,a.y)*(1.-longe);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.58,.53)*(.8+.2*suj),pe);diffuseColor.rgb*=1.-.28*so;}
   // vão, esquadria, vidro e a sala lá dentro
   vec3 vao=diffuseColor.rgb*mix(.42,.8,step(f2.y,ab.y));vec2 g=(f2-ab.xy)/(ab.zw-ab.xy);float div=cort?1.:ft?4.:2.,ga=a.x/(ab.z-ab.x),mt=(1.-faixa(fract(g.x*div),.03*div*(cort?.6:1.),1.-.03*div*(cort?.6:1.),ga*div))+(1.-faixa(g.y,.035,.965,a.y/(ab.w-ab.y)));mt=clamp(mt,0.,1.)*(1.-longe);
@@ -129,11 +129,12 @@ vec3 sala(vec2 p,vec2 t,float fundo,vec3 d,float h,out float cr){vec3 q=vec3((d.
   diffuseColor.rgb=mix(it*.5,vec3(.13,.13,.13),mold);gR=mix(.05,.4,mold);gL=it*vec3(1.,.84,.62)*(1.-mold)*(.10+1.1*uNoite);}
  else if(vM<5.5){diffuseColor.rgb*=foto(vU/2.5+vS,3.,1.,gR)*(.7+.5*suj);}
  else if(vM<6.5){vec2 q=vU/3.,f=abs(fract(q)-.5);float ju=smoothstep(.5-.008-px/3.,.5-.004,max(f.x,f.y))*(1.-smoothstep(.15,.5,px));diffuseColor.rgb*=foto(vU/2.6+vS,2.,1.,gR)*(.80+.36*suj)*(1.-.4*ju);}
- else if(vM<7.5){gL=diffuseColor.rgb*(.04+2.4*uNoite);gR=.3;}
+ else if(vM<7.5){vec3 q=diffuseColor.rgb;float sa=1.-min(q.r,min(q.g,q.b))/max(q.r,max(q.g,max(q.b,.01)));sa=smoothstep(.72,.8,sa);gL=mix(q,q*q,sa)*(.04+mix(2.4,1.25,sa)*uNoite);gR=.3;} // néon é cor pura: forte demais vira branco
  else if(vM<8.5){diffuseColor.rgb*=foto(vU/1.94+vS,4.,1.2,gR)*(.74+.42*suj);float fr=smoothstep(.62,.86,rd.r*.6+rf.b*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.08,.05),fr*.5);gR=mix(gR,.85,fr);}
  else if(vM<9.5){diffuseColor.rgb*=foto(vU+vS,1.,1.,gR)*(.80+.34*suj);}
  else if(vM<11.5){diffuseColor.rgb*=foto(vU/1.6+vS,6.,1.,gR);}
  else if(vM<14.5){diffuseColor.rgb*=foto(vU/2.+vS,5.,1.2,gR)*(.74+.42*suj);float fr=smoothstep(.62,.85,rd.b*.7+rf.r*.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.09,.05),fr*.35);}
+ else if(vM>15.5){float a=texture2D(uRuido,vU*1.7+vS).g,b=texture2D(uRuido,vU*.6-vS).b,k=1.-smoothstep(.03,.12,px);gH=(a*.05+b*.05)*k;diffuseColor.rgb*=mix(.92,.45+1.1*smoothstep(.3,.7,a*.6+b*.4),k)*(.8+.4*suj);gR=.85;} // cerca viva e gramado
  else{vec2 q=vU/.6,f=abs(fract(q)-.5);float s=1.-smoothstep(.06,.4,px/.6),ju=smoothstep(.5-.012-px/.6,.5-.006,max(f.x,f.y))*s;diffuseColor.rgb*=(.90+.12*mix(.5,h21(floor(q)),s)+.06*suj)*(1.-.35*ju);gR=.16+.5*ju+.12*rf.r;}
  // dentro das lojas, a luz do teto soma ao que vem da rua
  gL+=diffuseColor.rgb*vec3(1.,.93,.82)*vI*(.40+.02*uNoite);

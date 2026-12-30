@@ -132,7 +132,7 @@ export class Rua {
   // quem mexe na água em volta: [chave, x, z, raio, empurrão, espuma]
   corpos() {
     const l = [], e = this.jogo.e, J = e.jet; if (J?.x !== undefined && J.ar < 0.1) { const k = Math.min(1, Math.abs(J.vel || 0) / 14), c = Math.cos(J.g), s = -Math.sin(J.g); l.push(['jet', J.x + c * 0.4, J.z + s * 0.4, 0.8, 0.012 + 0.05 * k, 0.02 * k], ['jato', J.x - c * 1.5, J.z - s * 1.5, 0.42 + 0.25 * k, 0.03 * k, 0.04 + 0.3 * k]); }
-    if (!this.pilota && !this.dirige && terra(this.p.x, this.p.z) < 3 && this.y < NIVEL + 0.2) { const k = Math.min(1, this.amp / 2), c = Math.cos(this.p.g), s = -Math.sin(this.p.g); l.push(['eu', this.p.x, this.p.z, 0.42, 0.012 + 0.03 * k, 0.05 * k]); if (this.nado > 0.5) l.push(['pes', this.p.x - c * 0.9, this.p.z - s * 0.9, 0.3, 0.02 * k, 0.32 * k]); }
+    if (!this.pilota && !this.dirige && terra(this.p.x, this.p.z) < 3 && this.y < NIVEL + 0.2) { const k = Math.min(1, this.amp / 2), c = Math.cos(this.p.g), s = -Math.sin(this.p.g); l.push(['eu', this.p.x, this.p.z, 0.42, 0.012 + 0.03 * k, 0.05 * k]); if (this.nado > 0.5) l.push(['pes', this.p.x - c * 0.9, this.p.z - s * 0.9, 0.26, 0.02 * k, 0.11 * k]); }
     return l;
   }
   // câmera atrás do ombro, que encosta nas paredes em vez de atravessar
