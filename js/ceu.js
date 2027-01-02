@@ -4,7 +4,7 @@ import { EXRLoader } from './vendor/EXRLoader.js';
 
 // uniformes que todo material da cena enxerga
 export const U = {
-  uSol: { value: new T.Vector3(0, 1, 0) }, uLut: { value: null }, uNoite: { value: 0 }, uT: { value: 0 }, uFog: { value: 0.00012 },
+  uSol: { value: new T.Vector3(0, 1, 0) }, uLut: { value: null }, uNoite: { value: 0 }, uT: { value: 0 }, uEu: { value: new T.Vector3(0, 1e4, 0) }, uFog: { value: 0.00012 },
   uNuvem3: { value: null }, uCob: { value: 0.5 }, uNa: { value: null }, uNb: { value: null }, uNm: { value: 0 },
   uRuido: { value: null }, uMc: { value: null }, uMn: { value: null }, uLuzSol: { value: new T.Color() },
 };

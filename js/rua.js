@@ -161,7 +161,9 @@ export class Rua {
       if (t1 > t0 && t0 > 0) m = Math.min(m, t0);
     }
     const xc = ox + d[0] * m, zc = oz + d[2] * m, ag = terra(xc, zc) < 4 ? onda(xc, zc, U.uT.value) + 0.35 : -99, baixo = !V && this.fundo > 0.9, base = baixo ? altura(xc, zc) + 0.4 : Math.max(this.nado > 0.3 || this.pilota ? -99 : this.y + 0.25, ag); if (baixo) for (const [x, y, z, r] of this.pedras || []) { const a = x - ox, b = y - ay, c = z - oz, t = a * d[0] + b * d[1] + c * d[2], q = a * a + b * b + c * c - t * t, R = r + 0.3; if (t > 0 && q < R * R) { const e = t - Math.sqrt(R * R - q); if (e > 0) m = Math.min(m, e); } } if (baixo && d[1] > 0) m = Math.min(m, Math.max(0.6, this.nivel - 0.4 - ay) / d[1]); if (d[1] < 0) m = Math.min(m, Math.max(0.5, ay - base) / -d[1]); m = Math.max(0.5, m); this.dc = salto || m < this.dc ? m : this.dc + (m - this.dc) * Math.min(1, dt * 4);
-    cam.position.set(ox + d[0] * this.dc, ay + d[1] * this.dc, oz + d[2] * this.dc); { const q = cam.position; if (terra(q.x, q.z) < 2) { const w = onda(q.x, q.z, U.uT.value); q.y = baixo ? Math.min(q.y, w - 0.35) : Math.max(q.y, w + 0.3); } } // a lente fica de um lado ou do outro da linha d'água cam.lookAt(ox - d[0] * 20, ay - d[1] * 20, oz - d[2] * 20); cam.updateMatrixWorld();
+    // a lente fica de um lado ou do outro da linha d'água
+    cam.position.set(ox + d[0] * this.dc, ay + d[1] * this.dc, oz + d[2] * this.dc); { const q = cam.position; if (terra(q.x, q.z) < 2) { const w = onda(q.x, q.z, U.uT.value); q.y = baixo ? Math.min(q.y, w - 0.35) : Math.max(q.y, w + 0.3); } }
+    cam.lookAt(ox - d[0] * 20, ay - d[1] * 20, oz - d[2] * 20); cam.updateMatrixWorld(); U.uEu.value.set(p.x, this.y + 1.1, p.z);
   }
 
   // gente à vista: jogador, pedestres, fregueses e equipes

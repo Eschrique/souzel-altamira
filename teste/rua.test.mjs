@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { grade, caminho } from '../js/rua.js';
+import { grade, caminho, Rua } from '../js/rua.js';
+import { PerspectiveCamera, Vector3 } from '../js/vendor/three.module.min.js';
 
 test('freguês contorna a prateleira e sai pela porta', () => {
   const sol = [[-6, 6, 4, 5], [-14.9, -2.5, 11.3, 11.7], [2.5, 14.9, 11.3, 11.7]], g = grade(sol), v = caminho(g, [0, 14.2], [0, 1]);
@@ -9,4 +10,10 @@ test('freguês contorna a prateleira e sai pela porta', () => {
 });
 test('destino cercado: para no ponto livre mais perto, sem travar', () => {
   const v = caminho(grade([[-3, 3, 0, 3]]), [0, 14.2], [0, 1.5]); assert.ok(v.length && v.at(-1)[1] > 3);
+});
+test('câmera: olha para o personagem em qualquer ângulo', () => {
+  for (const g of [-2, 0, 1.3, 3]) {
+    const eu = { p: { x: 40, z: -250 }, cam: { g, i: 0.2, d: 4 }, sx: 40, sz: -250, y: 0, nado: 0, fundo: 0, amp: 0, fase: 0, dc: 4, solidos: () => [] }, cam = new PerspectiveCamera(60, 1.6, 0.1, 1000);
+    Rua.prototype.camera.call(eu, cam, 1, true); const v = new Vector3(40, 1, -250).project(cam); assert.ok(Math.abs(v.x) < 0.6 && Math.abs(v.y) < 0.9 && v.z < 1, `${g}: ${v.x} ${v.y} ${v.z}`);
+  }
 });
