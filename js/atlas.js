@@ -7,6 +7,7 @@ import { OBRAS } from './economia.js';
 const $ = id => document.getElementById(id), hex = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c, TAU = Math.PI * 2;
 const X0 = -1560, Z0 = -1620, LARG = 2900, ALT = 2480; // região por onde o mapa anda, em metros
 const FORA = [-2700, -2900, 5200, 5000]; // o que se vê em volta dela, desenhado mais grosso: nenhum zoom passa daqui
+const EXPRESSAS = { x: [40, 1000], z: [-210, -530] };
 const mis = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // fundo com relevo sombreado: margem e altura numa grade de CEL metros, um ponto de cor a cada TOM metros
@@ -16,11 +17,11 @@ function pintaFundo(X0, Z0, LARG, ALT, CEL, TOM) {
   const W = LARG / TOM, H = ALT / TOM, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const u = Math.min(nx - 1.001, x * TOM / CEL), v = Math.min(nz - 1.001, y * TOM / CEL), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * nx + i, l = F => (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + nx] * (1 - a) + F[k + nx + 1] * a) * b;
-    const t = l(T), h = l(A), wx = X0 + x * TOM, wz = Z0 + y * TOM, gr = fbm(wx * 0.055 + 86, wz * 0.055 + 89); let p;
+    const h = l(A), wx = X0 + x * TOM, wz = Z0 + y * TOM, gr = fbm(wx * 0.055 + 86, wz * 0.055 + 89), t0 = l(T), t = Math.abs(t0) < 14 && !(wz > -45 && wz < 3 && wx > -790 && wx < 390) && wx < 1060 ? t0 + (gr - 0.5) * 15 : t0; let p;
     if (t < 0) { // mar em faixas: cada profundidade tem um azul, com a borda recortada
       const f = t + (fbm(wx * 0.004 + 9, wz * 0.004 + 3) - 0.5) * 190 * suave(-30, -140, t) + (gr - 0.5) * 9, b = (a, c) => suave(a, a - 3 - 260 / 60, f) * (c ?? 1); p = mis([112, 190, 212], [80, 173, 204], b(-7)); p = mis(p, [58, 154, 190], b(-34)); p = mis(p, [46, 138, 172], b(-110)); p = mis(p, mis([92, 150, 158], [66, 124, 138], b(-10)), suave(-740, -840, wx) * suave(-1900, -1300, wx) * suave(60, -160, wz));
     } else {
-      const praia = 9 + 71 * suave(1030, 1085, wx) * suave(40, -70, wz), so = (A[k + 1] - A[k] + A[k + nx] - A[k]) * 4.5 / CEL; p = mis([103, 156, 124], [88, 138, 104], suave(0.35, 0.65, fbm(wx * 0.006, wz * 0.006 + 7)));
+      const praia = 0.1 + 80 * suave(1030, 1085, wx) * suave(40, -70, wz), so = (A[k + 1] - A[k] + A[k + nx] - A[k]) * 4.5 / CEL; p = mis([103, 156, 124], [88, 138, 104], suave(0.35, 0.65, fbm(wx * 0.006, wz * 0.006 + 7)));
       p = mis(p, [70, 118, 84], suave(4, 120, h)); p = mis([208, 189, 139], p, suave(praia * 0.8, praia * 1.05, t)); const L = Math.max(-58, Math.min(46, so * 6 + (gr - 0.5) * 7 + (h > 1 ? 0 : (fbm(wx * 0.018 + 1.2, wz * 0.018) - fbm(wx * 0.018, wz * 0.018 + 1.2)) * 34))); p = p.map(v => v - L * 0.8);
     }
     const o = (y * W + x) * 4; d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = 255;
@@ -69,11 +70,13 @@ export class Atlas {
   }
   // tudo que não muda, em linhas: nítido em qualquer zoom
   vias() {
-    if (this.pv) return this.pv; const ave = new Path2D(), ruas = new Path2D(), est = new Path2D(), qua = new Path2D(), ver = new Path2D(), via0 = new Path2D();
-    NOS.forEach((n, a) => { for (const b of n.viz) { if (b < a || a >= TUNEL || b > TUNEL) continue; const o = NOS[b]; if (Math.abs(n.x - o.x) > 80 && b !== TUNEL) continue; const p = n.z === o.z ? ave : ruas; p.moveTo(n.x, n.z); p.lineTo(o.x, o.z); } });
-    for (const { fina: p } of ESTRADAS) p.forEach(([x, z], i) => i ? est.lineTo(x, z) : est.moveTo(x, z));
-    for (let c = 0; c < XS.length - 1; c++) for (let r = 0; r < ZS.length - 1; r++) if (urbana(c, r)) { const t = quadra(c, r), X = XS[c] + 40, Z = ZS[r] - 40; (t === 'praca' ? ver : qua).rect(X - 34, Z - 31, 68, 62); via0.rect(X - 46, Z - 49, 92, 98); }
-    return this.pv = { ave, ruas, est, qua, ver, via0 };
+    if (this.pv) return this.pv; const tronco = new Path2D(), cur = new Path2D(), est = new Path2D(), qua = new Path2D(), ver = new Path2D(), via0 = new Path2D();
+    // as avenidas que ligam as pontes viram via expressa, em creme, como no mapa do GTA
+    NOS.forEach((n, a) => { for (const b of n.viz) { if (b < a || a >= TUNEL || b > TUNEL) continue; const o = NOS[b]; if (Math.abs(n.x - o.x) > 80 && b !== TUNEL) continue; if (b === TUNEL || n.z === o.z && EXPRESSAS.z.includes(n.z) || n.x === o.x && EXPRESSAS.x.includes(n.x)) { tronco.moveTo(n.x, n.z); tronco.lineTo(o.x, o.z); } } });
+    for (const { fina: p, rua } of ESTRADAS) { const q = rua ? cur : est; p.forEach(([x, z], i) => i ? q.lineTo(x, z) : q.moveTo(x, z)); }
+    // quarteirões de canto arredondado: cinza-lilás no comércio, verde nas casas e nas praças
+    for (let c = 0; c < XS.length - 1; c++) for (let r = 0; r < ZS.length - 1; r++) if (urbana(c, r)) { const t = quadra(c, r), X = XS[c] + 40, Z = ZS[r] - 40, q = t === 'praca' || t === 'casas' ? ver : qua; q.roundRect(X - 35.4, Z - 32.4, 70.8, 64.8, 7); if (t === 'praca') { qua.roundRect(X - 9, Z - 9, 18, 18, 9); } via0.roundRect(X - 46, Z - 49, 92, 98, 16); }
+    return this.pv = { cur, est, tronco, qua, ver, via0 };
   }
   // contorno de cada prédio de verdade: [x0, x1, z0, z1, altura, ponto comercial ou -1], de norte a sul
   casario() {
@@ -82,18 +85,18 @@ export class Atlas {
   }
   // desenha em g, com o centro da tela em v, e escala em pixels por metro
   desenha(g, W, H, v, giro, perto, dpr) {
-    this.fundo ??= [pintaFundo(...FORA, 20, 8), pintaFundo(X0, Z0, LARG, ALT, 5, 2)]; const j = this.jogo, p = this.rua.p, { ave, ruas, est, qua, ver, via0 } = this.vias(), E = v.e * dpr, s = 1 / v.e, base = () => { g.setTransform(1, 0, 0, 1, W / 2, H / 2); g.rotate(giro); g.scale(E, E); g.translate(-v.x, -v.z); };
+    this.fundo ??= [pintaFundo(...FORA, 20, 8), pintaFundo(X0, Z0, LARG, ALT, 5, 2)]; const j = this.jogo, p = this.rua.p, { cur, est, tronco, qua, ver, via0 } = this.vias(), E = v.e * dpr, s = 1 / v.e, base = () => { g.setTransform(1, 0, 0, 1, W / 2, H / 2); g.rotate(giro); g.scale(E, E); g.translate(-v.x, -v.z); };
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2e8aac'; g.fillRect(0, 0, W, H); base(); g.imageSmoothingEnabled = true; if (!perto) g.drawImage(this.fundo[0], ...FORA); g.drawImage(this.fundo[1], X0, Z0, LARG, ALT); g.lineJoin = g.lineCap = 'round';
-    g.fillStyle = '#b3b4bd'; g.fillRect(-786, -41, 1172, 41); g.fillStyle = '#a3a5b0'; g.fill(via0); g.fillStyle = '#b1b3bd'; g.fill(qua); g.fillStyle = '#6fa282'; g.fill(ver);
-    const via = (q, l, c) => { g.lineWidth = l; g.strokeStyle = c; g.stroke(q); }, min = perto ? 0 : 2.2 * s; via(est, Math.max(25, min * 2.1), '#a9a78f'); via(ruas, Math.max(12, min), '#e6e5ea'); via(ave, Math.max(18, min * 1.5), '#e6e5ea'); via(est, Math.max(20, min * 1.6), '#ece4c2'); if (v.e > 0.35) { via(est, 7.5, '#cbbf92'); via(est, 5.7, '#ece4c2'); via(est, 0.9, '#cbbf92'); }
-    // prédios com volume, de norte a sul: sombra no chão, paredes do lado de cá e telhado erguido conforme a altura real
-    if (v.e > 0.24) { const R = Math.hypot(W, H) / E / 2 + 40, fino = v.e > 1.1; g.lineWidth = Math.max(0.35, 0.6 * s); for (const [a, b, c, d, h, lote] of this.casario()) {
-      if (Math.abs((a + b) / 2 - v.x) > R || Math.abs((c + d) / 2 - v.z) > R) continue; const k = Math.min(h, 90), x = k * 0.05, z = -k * 0.13, sb = Math.min(13, 1 + k * 0.17), q = lote >= 0 && j.e.lotes[lote], m = lote >= 0 && j.bolsa.donoDe(lote);
-      g.fillStyle = 'rgba(44,50,74,.26)'; g.beginPath(); g.moveTo(b, c); g.lineTo(b + sb, c + sb * 0.7); g.lineTo(b + sb, d + sb * 0.7); g.lineTo(a + sb, d + sb * 0.7); g.lineTo(a, d); g.lineTo(b, d); g.closePath(); g.fill();
-      g.fillStyle = q ? '#7d2a18' : '#7782a0'; g.beginPath(); g.moveTo(a, d); g.lineTo(b, d); g.lineTo(b + x, d + z); g.lineTo(a + x, d + z); g.closePath(); g.fill(); g.fillStyle = q ? '#93341f' : '#8c97b3'; g.beginPath(); g.moveTo(a, c); g.lineTo(a, d); g.lineTo(a + x, d + z); g.lineTo(a + x, c + z); g.closePath(); g.fill();
-      g.fillStyle = q ? '#c04a30' : lote >= 0 && !m ? '#e3e7f0' : k > 40 ? '#c3cce0' : '#aeb9d1'; g.fillRect(a + x, c + z, b - a, d - c);
-      if (m) { g.fillStyle = hex(EMPRESAS[m].cor); g.fillRect(a + x + 2.5, c + z + 2.5, b - a - 5, d - c - 5); }
-      if (fino) { g.strokeStyle = 'rgba(70,80,108,.5)'; g.strokeRect(a + x + 1, c + z + 1, b - a - 2, d - c - 2); if (k > 9 && lote < 0) { const w = b - a, l = d - c, r = (a * 7 + c * 13) % 5 / 5; g.fillStyle = '#7e89a6'; g.fillRect(a + x + w * (0.25 + r * 0.3) + 0.7, c + z + l * 0.3 + 0.7, w * 0.22, l * 0.24); g.fillStyle = '#d5dcea'; g.fillRect(a + x + w * (0.25 + r * 0.3), c + z + l * 0.3, w * 0.22, l * 0.24); } }
+    g.fillStyle = '#a9abb5'; g.fillRect(-786, -41, 1172, 41); g.fillStyle = '#dddce2'; g.fill(via0); g.fillStyle = '#6a9f80'; g.fill(ver); g.fillStyle = '#a9abb5'; g.fill(qua);
+    const via = (q, l, c) => { g.lineWidth = l; g.strokeStyle = c; g.stroke(q); }, min = perto ? 0 : 2 * s; via(cur, Math.max(17, min * 1.6), '#dddce2'); via(est, Math.max(21, min * 2), '#c9be93'); via(est, Math.max(18, min * 1.6), '#ece3c0'); via(tronco, 13.5, '#c9be93'); via(tronco, 11.5, '#ece3c0'); if (v.e > 0.35) for (const [q, a] of [[est, 7], [tronco, 4]]) { via(q, a, '#d3c89c'); via(q, a - 1.5, '#ece3c0'); via(q, 0.9, '#d3c89c'); }
+    // prédios com volume, de norte a sul: sombra suave no chão, duas paredes e o telhado erguido conforme a altura real
+    if (v.e > 0.24) { const R = Math.hypot(W, H) / E / 2 + 40, fino = v.e > 1; for (const [a, b, c, d, h, lote] of this.casario()) {
+      if (Math.abs((a + b) / 2 - v.x) > R || Math.abs((c + d) / 2 - v.z) > R) continue; const k = Math.min(h, 110), x = k * 0.035, z = -k * 0.1, sb = Math.min(15, 1 + k * 0.17), q = lote >= 0 && j.e.lotes[lote], u = (Math.abs(a * 7 + c * 13) | 0) % 3;
+      g.fillStyle = 'rgba(58,64,90,.15)'; g.beginPath(); g.moveTo(b, c); g.lineTo(b + sb, c + sb * 0.6); g.lineTo(b + sb, d + sb * 0.6); g.lineTo(a + sb, d + sb * 0.6); g.lineTo(a, d); g.lineTo(b, d); g.closePath(); g.fill();
+      const bloco = (a, b, c, d, y0, y1, tom) => { const X0 = y0 * 0.035, Z0 = -y0 * 0.1, X1 = y1 * 0.035, Z1 = -y1 * 0.1; g.fillStyle = tom[1]; g.beginPath(); g.moveTo(a + X0, d + Z0); g.lineTo(b + X0, d + Z0); g.lineTo(b + X1, d + Z1); g.lineTo(a + X1, d + Z1); g.closePath(); g.fill(); g.fillStyle = tom[2]; g.beginPath(); g.moveTo(a + X0, c + Z0); g.lineTo(a + X0, d + Z0); g.lineTo(a + X1, d + Z1); g.lineTo(a + X1, c + Z1); g.closePath(); g.fill(); g.fillStyle = tom[0]; g.fillRect(a + X1, c + Z1, b - a, d - c); };
+      const T = q ? ['#c8674c', '#8f4330', '#a44f39'] : [['#9ba5bf', '#838dab', '#8f99b4'], ['#a6afc6', '#8993b0', '#98a1ba'], ['#939eb9', '#7c87a4', '#8893ae']][u], w = b - a, l = d - c;
+      if (k > 22) { bloco(a, b, c, d, 0, 5, T); const m = Math.min(w, l) * 0.1; bloco(a + m, b - m, c + m, d - m, 5, k * 0.82, T); bloco(a + w * 0.26, b - w * 0.26, c + l * 0.26, d - l * 0.26, k * 0.82, k, ['#b0b9cf', T[1], T[2]]); }
+      else { bloco(a, b, c, d, 0, k, T); if (fino && k > 6) { const e = (a * 7 + c * 13) % 5 / 5; g.fillStyle = T[1]; g.fillRect(a + x + w * (0.2 + Math.abs(e) * 0.4), c + z + l * 0.28, w * 0.16, l * 0.2); g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(a + x + w * 0.06, c + z + l * 0.07, w * 0.88, l * 0.1); } }
     } }
     if (this.rota) { g.beginPath(); this.rota.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.lineWidth = Math.max(9, 7 * s); g.strokeStyle = '#ffffff'; g.stroke(); g.lineWidth = Math.max(6, 4.5 * s); g.strokeStyle = '#d1387f'; g.stroke(); }
     // daqui em diante, tamanho fixo na tela e sempre de pé
@@ -105,7 +108,7 @@ export class Atlas {
       const q = na(x, z), [a, b] = k === 'casa' || k === 'carro' ? borda(q, 24) : q; if (a < 0 || b < 0 || a > W || b > H) continue; const perdido = d => pinos.some(p => Math.hypot(p[1] - a, p[2] - b) < (p[4] ? d : 10) * dpr);
       if (!perdido(15)) pinos.push([k, a, b, COR[k] || '#1a1c1b', !(perdido(28) || v.e < 0.75 && (k === 'jet' || k === 'venda'))]);
     }
-    if (!perto) { for (const [n, x, z] of BAIRROS) if (v.e < 1.6) { const [a, b] = na(x, z), t = v.e > 0.35 ? 17 : 14, l = n.length * t * 0.28 + 15, livre = y => !pinos.some(q => Math.abs(q[1] - a) < l * dpr && Math.abs(q[2] - y + 5 * dpr) < (q[4] ? 21 : 12) * dpr); texto(n, a, [0, -16, 20, -26, 32, -44, 50].map(d => b + d * dpr).find(livre) ?? b, t, '#ffffff'); } if (v.e >= 1.6) for (const l of LOTES) { const [x, y] = na(l.x, l.z); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue; const d = j.bolsa.donoDe(l.id), n = d ? this.rua.predios.v[l.id]?.f?.nome : j.e.lotes[l.id] ? '' : 'Aluga-se'; if (n) texto(n, x, y + 4 * dpr, 12, '#ffffff'); } }
+    if (!perto) { for (const [n, x, z] of BAIRROS) if (v.e < 1.6) { const [a, b] = na(x, z), t = v.e > 0.35 ? 17 : 14, l = n.length * t * 0.28 + 15, livre = y => !pinos.some(q => Math.abs(q[1] - a) < l * dpr && Math.abs(q[2] - y + 5 * dpr) < (q[4] ? 21 : 12) * dpr); texto(n, a, [0, -16, 20, -26, 32, -44, 50].map(d => b + d * dpr).find(livre) ?? b, t, '#ffffff'); } if (v.e >= 1.6) for (const l of LOTES) { const [x, y] = na(l.x, l.z); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue; const d = j.bolsa.donoDe(l.id), n = d ? this.rua.predios.v[l.id]?.f?.nome : ''; if (!d && !j.e.lotes[l.id]) { if (v.e > 2.6) texto('Aluga-se', x, y + 4 * dpr, 11, '#ffffff'); } else if (d) { g.beginPath(); g.arc(x, y, 9 * dpr, 0, TAU); g.fillStyle = hex(EMPRESAS[d].cor); g.fill(); g.lineWidth = 1.5 * dpr; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = `700 ${11 * dpr}px Sofia`; g.textAlign = 'center'; g.fillText(EMPRESAS[d].nome[0], x, y + 4 * dpr); if (v.e > 2.2 && n) texto(n, x, y + 23 * dpr, 12, '#ffffff'); } } }
     for (const [k, a, b, cor, cheio] of pinos.reverse()) { g.setTransform(dpr, 0, 0, dpr, a, b); g.beginPath(); g.arc(0, 0, cheio ? 12 : 4.5, 0, TAU); g.fillStyle = cor; g.fill(); g.lineWidth = cheio ? 2 : 1.5; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 1.5; if (cheio) g.stroke(p2(k)); } g.setTransform(1, 0, 0, 1, 0, 0);
     if (this.destino) { const [a, b] = borda(na(this.destino.x, this.destino.z), 20); g.beginPath(); g.arc(a, b, 8 * dpr, 0, TAU); g.fillStyle = '#d1387f'; g.fill(); g.lineWidth = 3 * dpr; g.strokeStyle = '#fff'; g.stroke(); }
     const [a, b] = na(p.x, p.z); g.setTransform(dpr, 0, 0, dpr, a, b); g.rotate(giro - p.g); g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, 8.5); g.lineTo(-4, 0); g.lineTo(-8, -8.5); g.closePath(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#1a1c1b'; g.fill();

@@ -2,12 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { onda, navega, passoJet, larga, noPier, JET } from '../js/mar.js';
 import { NIVEL, PIERES, pier, terra, altura, pista, distEstrada } from '../js/mapa.js';
-import { CASAS } from '../js/malha.js';
+import { CASAS, ESTRADAS } from '../js/malha.js';
 import { Jogo, CARROS, PINTURA, DIA } from '../js/economia.js';
 
 test('onda: calma na margem, maior no mar aberto, nunca acima do cais', () => {
   let baia = 0, mar = 0; for (let t = 0; t < 90; t += 0.2) { baia = Math.max(baia, Math.abs(onda(520, -300, t) - NIVEL)); mar = Math.max(mar, Math.abs(onda(1600, -300, t) - NIVEL)); assert.equal(onda(100, -300, t), NIVEL); }
   assert.ok(baia > 0.05 && baia < 0.5 && mar > 0.6 && mar < 1.5, `${baia} ${mar}`);
+});
+test('pontes: dá para passar de jet ski embaixo de todo o trecho sobre a água', () => {
+  let n = 0; for (const e of ESTRADAS) for (const [x, z] of e.fina) if (terra(x, z) < -2.5) { n++; assert.ok(navega(x, z), `${e.nome} ${x | 0},${z | 0}`); }
+  assert.ok(n > 40, `${n}`);
 });
 test('píer: começa em terra, termina onde o jet ski flutua, e dá para sair dele', () => {
   for (const p of PIERES) {

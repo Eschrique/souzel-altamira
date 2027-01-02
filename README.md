@@ -4,10 +4,10 @@ Jogo 3D de negócios em terceira pessoa. Você anda e dirige por uma cidade à b
 
 ## Como jogar
 
-- Na rua: WASD ou setas andam e dirigem, Shift corre, segurar C anda devagar, E usa o que está perto, arrastar olha em volta. No celular, o dedo na esquerda anda e na direita olha.
+- Na rua: WASD ou setas andam e dirigem, segurar Shift trota e depois dispara, segurar C anda devagar, E usa o que está perto, arrastar olha em volta. No celular, o dedo na esquerda anda e na direita olha.
 - M, ou "Mapa", abre o mapa. Toque num lugar para traçar o caminho até ele, que também aparece no radar. "Vista aérea" mostra a cidade de cima; toque num prédio para abrir o painel dele.
 - Chegue perto de uma fachada com a placa "Aluga-se" e aperte E para começar.
-- No mar: entre andando pela areia para nadar. Nos píeres, aperte E para alugar um jet ski; a aba Frota vende um. As pontes têm vão para passar por baixo.
+- No mar: entre andando pela areia para nadar; E mergulha, e debaixo d'água C desce, Espaço sobe e o fôlego aparece na tela. Nos píeres, aperte E para alugar um jet ski; a aba Frota vende um. As pontes têm vão para passar por baixo.
 - A aba Casas vende seis imóveis. Quanto melhor a casa, mais energia o sono devolve.
 - A energia cai durante o dia: coma num restaurante, café ou mercado, ou durma em casa.
 - O cartão de objetivo, no canto, diz o próximo passo.
@@ -59,7 +59,7 @@ Economia, negócios, bolsa, malha, mapa e mar não dependem da parte 3D e rodam 
 
 - [three.js](https://threejs.org), licença MIT (`js/vendor/three-LICENSE.txt`), com `fflate`, licença MIT.
 - Pessoas e movimentos: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), licença MIT (`data/gente.LICENCA.txt`), convertidos para um formato menor.
-- Tijolo, reboco, concreto, asfalto, calçada, objetos de rua, móveis e alimentos: [Poly Haven](https://polyhaven.com), CC0, reduzidos. Os rótulos das embalagens são inventados e desenhados para o jogo.
+- Tijolo, reboco, concreto, asfalto, calçada, objetos de rua, móveis, alimentos e a rocha do recife (coral_ground_02): [Poly Haven](https://polyhaven.com), CC0, reduzidos. Os rótulos das embalagens são inventados e desenhados para o jogo.
 - Árvores: [ez-tree](https://github.com/dgreenheck/ez-tree), licença MIT (`data/arvores.LICENCA.txt`).
 - HDRIs de [Poly Haven](https://polyhaven.com), CC0, na versão reduzida do pacote `@pmndrs/assets`.
 - Fonte Sofia Sans Semi Condensed, licença SIL OFL 1.1.

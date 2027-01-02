@@ -76,6 +76,14 @@ export const ESTRADAS = [
   { nome: 'Ponte Norte', p: [[360, -770], [450, -806], [590, -806], [680, -770]] },
   { nome: 'Estrada do Pantanal', p: [[-760, -50], [-890, -58], [-1030, -150], [-1088, -350], [-1040, -560], [-910, -715], [-790, -766], [-680, -770]] },
   { nome: 'Estrada das Ilhas', p: [[1000, -50], [1000, 50], [1038, 200], [1008, 360], [900, 490], [745, 570], [620, 588]] },
+  // avenidas curvas nos cantos sem quadra: arredondam a cidade
+  { nome: 'Curva da Serra', rua: 1, p: [[-680, -770], [-664, -850], [-605, -912], [-520, -930]] },
+  { nome: 'Curva da Zona Norte', rua: 1, p: [[200, -930], [285, -912], [344, -850], [360, -770]] },
+  { nome: 'Curva da Vila Oeste', rua: 1, p: [[-760, -530], [-750, -606], [-725, -660], [-680, -690]] },
+  { nome: 'Alameda do Pantanal', rua: 1, p: [[-760, -450], [-848, -436], [-886, -330], [-848, -224], [-760, -210]] },
+  { nome: 'Avenida do Norte da Praia', rua: 1, p: [[680, -770], [700, -862], [790, -922], [890, -922], [980, -862], [1000, -770]] },
+  { nome: 'Alameda do Sul', rua: 1, p: [[680, -50], [692, 34], [760, 84], [846, 84], [910, 34], [920, -50]] },
+  { nome: 'Curva da Praia', rua: 1, p: [[1080, -130], [1066, -76], [1000, -50]] },
 ].map(e => ({ ...e, p: curva(e.p, 40), fina: curva(e.p, 8) }));
 
 // liga os cruzamentos: rua existe onde encosta em alguma quadra

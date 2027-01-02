@@ -58,7 +58,7 @@ export class Agua {
        vec3 corpo=(areia*passa*.62+turva*(1.-passa))*luz*1.1;
        // luz do sol atravessa a crista
        float crista=clamp(h.x*1.1+ra.r*1.6+.12,0.,1.);corpo+=mix(vec3(.02,.26,.22),vec3(.05,.07,.02),doce)*uLuzSol*sn*crista*(.10+.55*pow(max(dot(-v,normalize(vec3(uSol.x,.12,uSol.z))),0.),3.))*.30;
-       vec3 c=mix(corpo,ref,F);vec3 hh=normalize(v+uSol);float nh=max(dot(N,hh),0.);c+=uLuzSol*sn*(pow(nh,1100.)*11.+pow(nh,170.)*.38)*(F*3.+.20);
+       vec3 c=mix(corpo,ref,F);vec3 hh=normalize(v+uSol);float nh=max(dot(N,hh),0.);c+=uLuzSol*sn*(pow(nh,1100.)*11.+pow(nh,170.)*.38)*(F*3.+.20);{vec2 m=on(p*1.9+t*vec2(.06,-.05))+on(p.yx*3.3-t*vec2(.08,.06));float b=max(dot(normalize(N+vec3(m.x,0.,m.y)*.26),hh),0.);c+=uLuzSol*sn*step(.02,uSol.y)*smoothstep(.9972,.9996,b)*2.2*smoothstep(130.,25.,d);} // faíscas soltas de sol
        // espuma: arrebentação na areia, cristas do mar aberto e rastro de quem passou
        float g1=texture2D(uRuido,p*.06+n*.4+t*.003).g,g2=texture2D(uRuido,p*.21-t*.006).b,g3=texture2D(uRuido,p*.47+n*.2+t*.004).g,es=g1*.6+g2*.5;
        float ond=sin(fora*.42-uT*1.1+rs*9.)*.5+.5;float f=(1.-cais)*mix(.28,1.,mar_)*(1.-doce)*smoothstep(mix(6.,17.,mar_),0.,fora)*smoothstep(.50,.72,es+pow(ond,3.)*.42-fora*.010)+cais*smoothstep(1.6,0.,fora)*smoothstep(.45,.8,es)*.6;

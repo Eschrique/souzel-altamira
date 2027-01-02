@@ -29,11 +29,11 @@ float ln(float d,float m,float w){return 1.-smoothstep(m-w,m+w,d);}`)
  gR=.95;gN=vec3(0.,1.,0.);{vec2 p=vMundo.xz;float w=max(fwidth(p.x),fwidth(p.y))*.7+.002;
  vec3 r1=texture2D(uRuido,p*.0031).rgb,r2=texture2D(uRuido,p*.027).rgb;vec3 n=normalize(cross(dFdx(vMundo),dFdy(vMundo)));float ing=1.-abs(n.y);
  // relevo
- vec3 gr=mix(texture2D(t_capim,p*.11).rgb,texture2D(t_capim,p*.023).rgb,.45);gr*=mix(vec3(.80,.86,.62),vec3(1.12,1.08,.80),r1.r*.6+r2.g*.4);
+ vec3 gr=mix(texture2D(t_capim,p*.31).rgb,texture2D(t_capim,p*.023).rgb,.45);gr*=mix(vec3(.80,.86,.62),vec3(1.12,1.08,.80),r1.r*.6+r2.g*.4);
  vec3 mt=mix(vec3(.030,.052,.018),vec3(.062,.085,.028),r2.r*.7+r1.b*.3);float dist=length(vMundo-cameraPosition);
  float alto=smoothstep(4.,16.,vMundo.y);vec3 c=mix(gr,mt,alto*(.55+.45*smoothstep(300.,900.,dist)));c=mix(c,vec3(.20,.17,.14)*(.6+.8*r2.b),smoothstep(.34,.55,ing+(r2.g-.5)*.25));
  // onde a areia vira grama sai da distância até a água, não da malha, que deixaria dentes de serra
- float yb=vMundo.y;${tipo ? '' : `if(p.y>${MZ - 12}.&&yb>${NIVEL})yb=min(0.,${NIVEL}*(1.+costa(p)/(24.+52.*smoothstep(1010.,1080.,p.x)*smoothstep(20.,-60.,p.y))));`}float praia=smoothstep(-.09,-.26,yb+(r2.r-.5)*.16);vec3 ar=vec3(.62,.53,.39)*(.80+.35*texture2D(t_terra,p*.2).r+.12*r2.g);ar*=mix(.55,1.,smoothstep(-1.75,-.7,vMundo.y));{float br=smoothstep(-740.,-850.,p.x)*step(-1000.,p.y);ar=mix(ar,vec3(.115,.105,.055)*(.7+.7*r2.g)+vec3(.02,.035,.0)*r1.r,br);praia*=mix(1.,.85,br);}c=mix(c,ar,praia);gR=mix(gR,.35,praia*smoothstep(-1.,-1.6,vMundo.y)*smoothstep(-3.2,-2.2,vMundo.y));
+ float yb=vMundo.y;${tipo ? '' : `if(p.y>${MZ - 12}.&&yb>${NIVEL})yb=min(0.,${NIVEL}*(1.+costa(p)/(5.5+70.5*smoothstep(1010.,1080.,p.x)*smoothstep(20.,-60.,p.y))));else if(costa(p)<-40.)yb=max(yb,0.);`}float praia=smoothstep(-.09,-.26,yb+(r2.r-.5)*.16);vec3 ar=vec3(.62,.53,.39)*(.80+.35*texture2D(t_terra,p*.2).r+.12*r2.g);ar*=mix(.55,1.,smoothstep(-1.75,-.7,vMundo.y));{float br=smoothstep(-740.,-850.,p.x)*step(-1000.,p.y);ar=mix(ar,vec3(.115,.105,.055)*(.7+.7*r2.g)+vec3(.02,.035,.0)*r1.r,br);praia*=mix(1.,.85,br);}c=mix(c,ar,praia);gR=mix(gR,.35,praia*smoothstep(-1.,-1.6,vMundo.y)*smoothstep(-3.2,-2.2,vMundo.y));
  // cidade
  const bool cid=${tipo > 0};float tun=${tipo === 1 ? '1.' : '0.'}*step(abs(p.x-40.),7.5)*step(p.y,${MZ - 8}.)*step(${MZ - 150}.,p.y);
  if(cid||tun>.5){float fx=mod(p.x+320.,80.)-40.,fz=mod(p.y+90.,80.)-40.,ax=abs(fx),az=abs(fz);if(p.y>-10.)az=99.;if(p.y>-41.)az=99.;if(tun>.5)az=99.;float lg=p.x;${tipo === 2 ? 'ax=99.;az=abs(vE.x);fz=vE.x;lg=vE.y;' : ''}
@@ -106,6 +106,19 @@ function frondes() {
   }
   return paraGeo(g);
 }
+// moita alta da margem: cartões de folhagem numa cúpula, mais escuros perto do chão
+function moita() {
+  const g = { p: [], n: [], u: [], i: [], c: [] }, N = 57, L = [[0, 0, 0, 1], [1.7, -0.5, 0.8, 0.74], [-1.2, -0.75, -1.5, 0.66]], a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3();
+  for (let k = 0; k < N; k++) {
+    const [lx, ly, lz, le] = L[k % 3], y = 1 - (k + 0.5) / N * 1.3, w = k * 2.39996, r = Math.sqrt(Math.max(0, 1 - y * y)); d.set(Math.cos(w) * r, y, Math.sin(w) * r); const f = 0.78 + (k * 7 % 5) * 0.07;
+    a.set(-d.z, 0.35 * Math.sin(k * 5), d.x).normalize(); b.crossVectors(d, a).normalize(); a.crossVectors(b, d); const q = k * 1.7, A = a.clone().multiplyScalar(Math.cos(q)).addScaledVector(b, Math.sin(q)), B = b.clone().multiplyScalar(Math.cos(q)).addScaledVector(a, -Math.sin(q)), t = g.p.length / 3, cel = (k / 3 | 0) % 3;
+    for (const [s, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const X = lx + d.x * 2.1 * le * f + A.x * s * 0.95 + B.x * v * 1.7, Y = 1.75 + ly + d.y * 1.85 * le * f + A.y * s * 0.95 + B.y * v * 1.7, Z = lz + d.z * 2.1 * le * f + A.z * s * 0.95 + B.z * v * 0.95; g.p.push(X, Y, Z); g.n.push(d.x, d.y * 0.7 + 0.5, d.z); g.u.push([0.014, 0.263, 0.5][cel] + (s + 1) / 2 * [0.227, 0.224, 0.246][cel], 0.51 + (v + 1) / 2 * 0.48); const e = 0.42 + 0.58 * Math.min(1, Math.max(0, Y / 3.4)); g.c.push(e, e, e); }
+    g.i.push(t, t + 1, t + 2, t, t + 2, t + 3);
+  }
+  const o = paraGeo(g); o.setAttribute('color', new T.Float32BufferAttribute(g.c, 3)); return o;
+}
+// pedra do enrocamento da baía
+function pedraGeo() { const g = new T.IcosahedronGeometry(1, 1), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), q = Math.abs(Math.sin(x * 127.1 + y * 311.7 + z * 74.7)) * 43.7, k = 0.74 + 0.42 * (q - Math.floor(q)); P.setXYZ(i, x * k * 1.15, y * k * 0.72, z * k); g.attributes.uv.setX(i, (x + z * 0.7) * 0.12); } g.computeVertexNormals(); return new Geo().junta(g, 0, 0, 0, { c: 0xffffff, m: M.concreto, inst: 1 }).fim(); }
 const folha = (tex, chave) => gancho(new T.MeshStandardMaterial({ map: tex.folhas, alphaTest: 0.42, side: T.DoubleSide, roughness: 0.78, alphaToCoverage: true }), chave, sh => {
   // luz atravessa a folha: um pouco do sol vem de trás, e o vento balança a copa
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{float f=instanceMatrix[3].x*.3+instanceMatrix[3].z*.2;transformed.xz+=vec2(sin(uT*1.3+f+position.y),cos(uT*1.1+f+position.x))*.045*max(position.y+1.,0.);}');
@@ -251,6 +264,13 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
   for (let i = 0; i < 150; i++) palmeira(-1300 + r() * 520, -20 - r() * 900);
   // jardim da orla: copas e palmeiras em grupos no gramado entre a cidade e a água
   for (let i = 0, n = 0; i < 6000 && n < q.arvores * 0.3; i++) { const x = 330 + r() * 850, z = 90 - r() * 1090; if (fbm(x * 0.03, z * 0.03) < 0.4 || terra(x, z) < 16 || distCidade(x, z) < 5 || distEstrada(x, z) < 19 || altura(x, z) < -0.05 || x > 1085 || CASAS.some(c => Math.hypot(c.x - x, c.z - z) < 30)) continue; n++; if (r() < 0.45) palmeira(x, z, 1.1); else perto.push([x, altura(x, z), z, r() * 6, tom(), 0.5 + r() * 0.5]); }
+  // mata densa até a água, como nas ilhas do sul da Flórida; some nas praias, nos píeres, nas casas e ao longo das pistas
+  { const l = [], P = 6.5; for (let x = -1470; x < 1300; x += P) { const meio = x > -792 && x < 330; for (let z = -1040; z < (meio ? -610 : 900); z += P) {
+    const a = x + (r() - 0.5) * P, b = z + (r() - 0.5) * P, t = terra(a, b); if (t < 3.5 || a > 1078 && b < 60) continue; const beira = t < 15, n = fbm(a * 0.022 + 7, b * 0.022); if (r() > (beira ? 0.97 : n > 0.4 ? 0.96 : 0.06) * (x < -790 ? 0.2 : meio ? 0.55 : 1)) continue;
+    if (distCidade(a, b) < 7 || distEstrada(a, b) < 18 || altura(a, b) > 14 || Math.abs(a - 40) < 30 || CASAS.some(c => Math.hypot(c.x - a, c.z - b) < 30) || PIERES.some(p => Math.hypot(p.x - a, p.z - b) < 15 || Math.hypot(p.px - a, p.pz - b) < 15) || Math.hypot(a - FAROL[0], b - FAROL[1] + 24) < 16) continue;
+    const e = (beira ? 0.85 : 1.25) + r() * 0.7; l.push([a, altura(a, b) - 0.25, b, r() * 6, new T.Color().setHSL(0.19 + r() * 0.08, 0.1 + r() * 0.2, 0.36 + r() * 0.2).getHex(), [e * (0.95 + r() * 0.4), e, e * (0.95 + r() * 0.4)]]); } }
+    const mM = folha(tex, 'moita'); mM.vertexColors = true; const k = Math.min(1, q.arvores * 2.5 / l.length); cena.add(...porSetor(moita(), l.filter(() => r() < k), mM, 200)); }
+  { const l = []; for (const [x0, x1] of [[330, 470], [600, 740]]) for (let z = -900; z < -45; z += q.fino ? 1.25 : 2.5) { let a = x0, b = x1; if ((terra(a, z) > 0) === (terra(b, z) > 0)) continue; const s = terra(a, z) > 0; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if ((terra(m, z) > 0) === s) a = m; else b = m; } if (distEstrada(a, z) < 15 || PIERES.some(p => Math.hypot(p.x - a, p.z - z) < 12 || Math.hypot(p.px - a, p.pz - z) < 12)) continue; for (let i = 0; i < 2; i++) { const X = a + (s ? -1 : 1) * (i * 1.7 - 1 + r()), Z = z + r(); l.push([X, altura(X, Z) + 0.12, Z, r() * 6, [0x7d7566, 0x655f54, 0x8f8573, 0x524d45][r() * 4 | 0], 0.55 + r() * 0.6]); } } cena.add(...porSetor(pedraGeo(), l, undefined, 200)); }
   for (let x = -770; x <= 370; x += 16) if (Math.abs(((x + 800) % 80) - 40) > 9 && !BERCOS.some(b => Math.abs(b - x) < 20)) palm.push([x, 0.05, -39.4, r() * 6, null, 0.8 + r() * 0.25]);
   // a orla: barracas e postos na areia, casas nas ilhas, barcos na baía e farol
   const sol = [], posto = [], cores = [0xc8452f, 0xe0a63a, 0x2f7f8c, 0xe9e4d6, 0x3f6f4e, 0xd87a8a]; fora.banhistas = [];
