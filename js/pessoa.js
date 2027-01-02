@@ -2,6 +2,7 @@
 // O esqueleto de cada quadro vai numa textura; a placa de vídeo dobra os corpos e desenha a multidão por instâncias
 import * as T from './vendor/three.module.min.js';
 import { gancho } from './ceu.js';
+import { sobe, descarta, emFila } from './materiais.js';
 
 export const UNIFORME = { restaurante: [15, 15, 7], cafeteria: [15, 0, 8], farmacia: [16, 17], clinica: [17, 16], petshop: [16, 14, 13], armazem: [18, 1], fabrica: [18, 4], autopecas: [18, 2], ferragens: [18, 0], academia: [12, 14], advocacia: [5, 11], hotel: [5, 11, 0], agencia: [3, 13, 5] };
 const CIVIS = 15, PASSOS = ['anda', 'rapido', 'corre', 'pique'], CLIPES = ['para', ...PASSOS, 'atende', 'senta', 'conversa', 'pilota', 'nada', 'boia'];
@@ -52,7 +53,7 @@ export function posador(D, bind) {
 }
 
 // monta a textura de ossos de um modelo: uma linha por quadro, três colunas por osso
-function ossos(D, bin, m, flutua) {
+function ossos(D, bin, m, flutua, R) {
   const nb = D.pais.length, K = D[m.g], pega = (A, [o, n]) => new A(bin, o, n), bind = pega(Float32Array, m.bind), inv = pega(Float32Array, m.inv), clipe = {}; let H = 0; for (const c of CLIPES) { const { n, fps } = POSES[c] || K[c]; clipe[c] = { l: H, n, fps }; H += n + 1; }
   const W = nb * 3, f = new Float32Array(W * H * 4), M = Array.from({ length: nb }, () => new Float64Array(12)), s = bind[1] / K.base, l = new Float64Array(12);
   const ajeita = posador(D, bind);
@@ -66,13 +67,13 @@ function ossos(D, bin, m, flutua) {
       for (let r = 0; r < 3; r++) { for (let e = 0; e < 4; e++) f[t + r * 4 + e] = g[r] * o[e * 3] + g[r + 3] * o[e * 3 + 1] + g[r + 6] * o[e * 3 + 2] + (e === 3 ? g[r + 9] : 0); }
     } }
   }
-  const t = new T.DataTexture(flutua ? f : Uint16Array.from(f, v => T.DataUtils.toHalfFloat(v)), W, H, T.RGBAFormat, flutua ? T.FloatType : T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return [t, clipe, new T.Vector2(W, H)];
+  const t = new T.DataTexture(flutua ? f : Uint16Array.from(f, v => T.DataUtils.toHalfFloat(v)), W, H, T.RGBAFormat, flutua ? T.FloatType : T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return [sobe(R, t), clipe, new T.Vector2(W, H)];
 }
 
 export async function carregaGente(R, meia) {
   const ok = r => { if (!r.ok) throw new Error(r.url + ': ' + r.status); return r; }, D = await fetch('data/gente.json').then(ok).then(r => r.json()), bin = await fetch('data/gente.bin').then(ok).then(r => r.arrayBuffer());
-  const flutua = R.extensions.has('OES_texture_float_linear'), tex = async (n, cor) => { const b = await fetch(`tex/${n}.webp`).then(ok).then(r => r.blob()), w = cor ? 1536 : 768, i = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(meia ? { resizeWidth: w / 2, resizeHeight: w / 3, resizeQuality: 'high' } : {}) }), t = new T.Texture(i); t.flipY = false; t.anisotropy = 4; if (cor) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
-  return Promise.all(D.mods.map(async (m, i) => { const [cor, nor] = await Promise.all([tex('gente' + i, true), tex(`gente${i}_n`)]); return { D, bin, m, cor, nor, osso: ossos(D, bin, m, flutua) }; }));
+  const flutua = R.extensions.has('OES_texture_float_linear'), tex = async (n, cor) => { const b = await fetch(`tex/${n}.webp`).then(ok).then(r => r.blob()), w = cor ? 1536 : 768; return emFila(async () => { const i = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(meia ? { resizeWidth: w / 2, resizeHeight: w / 3, resizeQuality: 'high' } : {}) }), t = new T.Texture(i); t.flipY = false; t.anisotropy = 4; if (cor) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return sobe(R, t); }); };
+  return Promise.all(D.mods.map(async (m, i) => { const [cor, nor] = await Promise.all([tex('gente' + i, true), tex(`gente${i}_n`)]); return { D, bin, m, cor, nor, osso: ossos(D, bin, m, flutua, R) }; }));
 }
 
 export class Gente {
@@ -107,7 +108,7 @@ export class Gente {
   // o modelo do jogador ganha a textura em resolução cheia, baixada só quando é escolhido
   async capricha(i) {
     if (this.fina === i) return; this.fina = i; const mat = this.mods[i].mat, L = new T.TextureLoader();
-    try { const [c, n] = await Promise.all([L.loadAsync(`tex/gente${i}_g.webp`), L.loadAsync(`tex/gente${i}_ng.webp`)]); for (const t of [c, n]) { t.flipY = false; t.anisotropy = 8; } c.colorSpace = T.SRGBColorSpace; mat.map.dispose(); mat.normalMap.dispose(); mat.map = c; mat.normalMap = n; } catch { /* fica com a textura comum */ }
+    try { const [c, n] = await Promise.all([L.loadAsync(`tex/gente${i}_g.webp`), L.loadAsync(`tex/gente${i}_ng.webp`)]); for (const t of [c, n]) { t.flipY = false; t.anisotropy = 8; descarta(t); } c.colorSpace = T.SRGBColorSpace; mat.map.dispose(); mat.normalMap.dispose(); mat.map = c; mat.normalMap = n; } catch { /* fica com a textura comum */ }
   }
   comeca(dt, cam) { this.t += dt; this.cam.copy(cam); for (const m of this.mods) for (const l of m.lod) l.n = 0; }
   // semente escolhe o modelo, a altura e o ponto da animação; v em m/s escolhe o movimento; fase em ciclos; frente e lado inclinam o corpo

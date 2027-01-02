@@ -5,6 +5,7 @@ import { casco, andares, cobertura, torre, FRENTE } from './fachada.js';
 import { mobilia } from './interior.js';
 import { Estoque } from './loja.js';
 import { gancho } from './ceu.js';
+import { descarta } from './materiais.js';
 import { LOTES } from './malha.js';
 import { CORES_CONT, dado } from './cidade.js';
 import { EMPRESAS } from './bolsa.js';
@@ -43,24 +44,26 @@ function monta(tipo, nivel, cor, id, aberto = true) {
   return { g, v, placa: [0, 3.68, FRENTE + 0.29, 13, 1.1], sol, loja: aberto };
 }
 
+let largura = 2048; // das placas, em pontos
 const texto = {}; // a mesma placa serve a todas as lojas da marca
 function placa(tx, w, h, fundo = '#9c331b', tinta) {
   const k = [tx, w, h, fundo].join('|');
   if (!texto[k]) {
     // letras com volume; a folha de brilho acende só o que a lâmpada de trás ilumina
-    const L = 2048, n = parseInt(fundo.slice(1), 16), nova = () => { const c = document.createElement('canvas'); c.width = L; c.height = Math.round(L * h / w); return c; }, c = nova(), b = nova(), x = c.getContext('2d'), y = b.getContext('2d'), H = c.height, u = H / 100; tinta ??= (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 > 150 ? '#1c1e1d' : '#f6f3ea';
+    const L = largura, n = parseInt(fundo.slice(1), 16), nova = () => { const c = document.createElement('canvas'); c.width = L; c.height = Math.round(L * h / w); return c; }, c = nova(), b = nova(), x = c.getContext('2d'), y = b.getContext('2d'), H = c.height, u = H / 100; tinta ??= (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 > 150 ? '#1c1e1d' : '#f6f3ea';
     x.fillStyle = fundo; x.fillRect(0, 0, L, H); y.fillStyle = '#000'; y.fillRect(0, 0, L, H); y.fillStyle = fundo; y.globalAlpha = 0.05; y.fillRect(0, 0, L, H); y.globalAlpha = 1; for (let i = 1; i < 6; i++) { x.fillStyle = 'rgba(0,0,0,.16)'; x.fillRect(L * i / 6, 0, 3, H); } x.fillStyle = 'rgba(255,255,255,.10)'; x.fillRect(0, 0, L, 3 * u); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, H - 4 * u, L, 4 * u);
     for (const q of [x, y]) { q.textAlign = 'center'; q.textBaseline = 'middle'; } let t = H * 0.74; do x.font = `650 ${t -= 3}px Sofia, sans-serif`; while (x.measureText(tx).width > L * 0.94); y.font = x.font;
     x.fillStyle = 'rgba(0,0,0,.35)'; x.fillText(tx, L / 2 + 3 * u, H * 0.54 + 4 * u); x.fillStyle = '#6d6a63'; for (let i = 4; i > 0; i--) x.fillText(tx, L / 2 + i * 0.5 * u, H * 0.54 + i * 0.6 * u); x.fillStyle = tinta; x.fillText(tx, L / 2, H * 0.54);
     y.shadowColor = tinta; y.shadowBlur = 9 * u; y.fillStyle = tinta === '#1c1e1d' ? '#fff3d8' : tinta; if (tinta === '#1c1e1d') { y.shadowColor = '#fff3d8'; y.fillRect(0, 0, L, H); y.shadowBlur = 0; y.fillStyle = tinta; } y.fillText(tx, L / 2, H * 0.54);
-    const tex = q => { const m = new T.CanvasTexture(q); m.colorSpace = T.SRGBColorSpace; m.anisotropy = 8; return m; };
+    const tex = q => { const m = descarta(new T.CanvasTexture(q)); m.colorSpace = T.SRGBColorSpace; m.anisotropy = 8; return m; };
     texto[k] = gancho(new T.MeshStandardMaterial({ map: tex(c), roughness: 0.42, emissive: 0xffffff, emissiveMap: tex(b) }), 'placa', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=.06+.5*uNoite;'); });
   }
   return new T.Mesh(new T.PlaneGeometry(w, h), texto[k]);
 }
 
 export class Predios {
-  constructor(cena, cidade) {
+  constructor(cena, cidade, q) {
+    largura = q.placa || 2048;
     this.g = new T.Group(); this.cidade = cidade; this.v = {}; this.versao = 0; cena.add(this.g); this.dentro = {};
     this.zero = new T.Matrix4().makeScale(0, 0, 0); this.vidro = new T.MeshStandardMaterial({ color: 0x9fb4b4, transparent: true, opacity: 0.16, roughness: 0.03, metalness: 0.1, depthWrite: false, envMapIntensity: 2 });
     // pontos vazios: seis fachadas fechadas, repetidas pela cidade

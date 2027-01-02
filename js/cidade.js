@@ -288,7 +288,7 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
   fora.cascos = []; fora.barcos = barcos(r, modelos).flatMap(([a, b, l]) => { a.computeBoundingBox(); const m = a.boundingBox; for (const [x, , z, g] of l) fora.cascos.push([x, z, g, (m.max.x - m.min.x) / 2 - 1, (m.max.z - m.min.z) / 2 - 0.2]); const A = porSetor(a, l, lataria(), 160); return a === b ? (cena.add(...A), []) : porSetor(b, l, lataria(), 160).map((o, i) => (cena.add(A[i], o), [A[i], o])); });
   const passeio = lanchas(cena, r, Object.values(modelos)[0].lods[0], lataria(), fora.cascos);
   { const G = new Geo(); pieres(G); cena.add(G.malha()); }
-  for (const k in geos) cena.add(geos[k].malha());
+  for (const k in geos) { cena.add(geos[k].malha()); delete geos[k]; }
   cena.add(letreiros());
   const tp = new Geo(); { let a = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const b = [0.5 * (i / 5) ** 2, i * 1.55, 0]; tp.barra(a, b, 0.34 - i * 0.025, { c: 0x9c8f7c, m: M.madeira }); a = b; } }
   mF.color.set(0xb4c78c); const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); fr.frustumCulled = false; cena.add(fr, ...porSetor(tp.fim(), palm));

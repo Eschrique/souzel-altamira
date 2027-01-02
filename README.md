@@ -2,6 +2,13 @@
 
 Jogo 3D de negócios em terceira pessoa. Você anda e dirige por uma cidade à beira-mar, com porto, baía, pontes, praia, ilhas e pantanal, aluga um ponto, escolhe entre 22 tipos de negócio, põe nome e cor na fachada, atende no caixa e cresce até ter fábrica, navios e ações dos concorrentes. Funciona no navegador, no computador e no celular, e o progresso fica salvo no próprio aparelho.
 
+## Instalar
+
+- No iPhone: abra https://eschrique.github.io/souzel-altamira/ no Safari, toque em Compartilhar e em Adicionar à Tela de Início.
+- No Android, no Windows e no Mac: abra o mesmo endereço no Chrome ou no Edge e use Instalar aplicativo, no menu.
+
+Depois de abrir uma vez com internet, o jogo fica guardado no aparelho e funciona sem ela. O celular começa na qualidade Baixa; se o navegador fechar a página por falta de memória, a próxima abertura desce um degrau sozinha.
+
 ## Como jogar
 
 - Na rua: WASD ou setas andam e dirigem, segurar Shift trota e depois dispara, segurar C anda devagar, E usa o que está perto, arrastar olha em volta. No celular, o dedo na esquerda anda e na direita olha.
@@ -27,7 +34,7 @@ Depois abra `http://localhost:8000`.
     npm test       # regras da economia e da bolsa, e a lista do sw.js
     npm run sw     # refaz o sw.js; rode sempre que mudar um arquivo do jogo
 
-Parâmetros de endereço para conferir a imagem: `?q=alta|media|baixa` escolhe a qualidade, `?hora=18` trava a hora e `?fixo` desliga o ajuste automático de resolução.
+Parâmetros de endereço para conferir a imagem: `?q=alta|media|baixa|minima` escolhe a qualidade, `?hora=18` trava a hora e `?fixo` desliga o ajuste automático de resolução.
 
 ## Onde está cada coisa
 

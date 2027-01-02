@@ -5,8 +5,17 @@ import { MATERIAL } from './materiais.js';
 
 export const M = { liso: 0, metal: 1, reboco: 2, janelas: 3, vitrine: 4, telha: 5, concreto: 6, luz: 7, container: 8, tijolo: 9, vidro: 10, madeira: 11, fita: 12, tijanela: 13, rolo: 14, piso: 15, folha: 16 };
 const cor = new T.Color();
+// lista em memória corrida: com listas comuns a cidade passava de centenas de MB, e o iPhone fecha páginas assim
+class Fila {
+  constructor(A = Float32Array) { this.a = new A(192); this.length = 0; }
+  cabe(n) { if (this.length + n <= this.a.length) return; const b = new this.a.constructor(Math.ceil((this.length + n) * 1.5)); b.set(this.a); this.a = b; }
+  push(...v) { this.cabe(v.length); for (let i = 0; i < v.length; i++) this.a[this.length++] = v[i]; }
+  poe(f) { this.cabe(f.length); this.a.set(f.a.subarray(0, f.length), this.length); this.length += f.length; }
+}
+// a cópia da geometria no navegador só serve até a placa de vídeo receber a dela
+export function solta(g) { g.computeBoundingSphere(); for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(function () { this.array = null; }); return g; }
 export class Geo {
-  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.m = []; this.i = []; }
+  constructor() { this.p = new Fila(); this.n = new Fila(); this.c = new Fila(); this.u = new Fila(); this.m = new Fila(); this.i = new Fila(Uint32Array); }
   // quatro cantos em sentido anti-horário visto de fora; uv em metros
   quad(a, b, c, d, o, w, h, v0 = 0) {
     const k = this.p.length / 3, e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
@@ -52,16 +61,17 @@ export class Geo {
   }
   // soma as peças de outro montador, giradas em volta da origem e levadas para x, y, z
   soma(m, x, z, giro = 0, y = 0) {
-    const b = this.p.length / 3, s = Math.sin(giro), c = Math.cos(giro); for (const [de, para, dx, dy, dz] of [[m.p, this.p, x, y, z], [m.n, this.n, 0, 0, 0]]) for (let i = 0; i < de.length; i += 3) para.push(de[i] * c + de[i + 2] * s + dx, de[i + 1] + dy, de[i + 2] * c - de[i] * s + dz);
-    for (const a of ['c', 'u', 'm']) for (const v of m[a]) this[a].push(v); for (const i of m.i) this.i.push(i + b); return this;
+    const b = this.p.length / 3, s = Math.sin(giro), c = Math.cos(giro); for (const [{ a, length }, para, dx, dy, dz] of [[m.p, this.p, x, y, z], [m.n, this.n, 0, 0, 0]]) { para.cabe(length); for (let i = 0; i < length; i += 3) para.push(a[i] * c + a[i + 2] * s + dx, a[i + 1] + dy, a[i + 2] * c - a[i] * s + dz); }
+    for (const a of ['c', 'u', 'm']) this[a].poe(m[a]); this.i.cabe(m.i.length); for (let i = 0; i < m.i.length; i++) this.i.push(m.i.a[i] + b); return this;
   }
   barra(a, b, r, o) { // perfil quadrado entre dois pontos
     const A = new T.Vector3(...a), B = new T.Vector3(...b), L = A.distanceTo(B), g = new T.BoxGeometry(r, L, r).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize())), m = A.add(B).multiplyScalar(0.5);
     return this.junta(g, m.x, m.y, m.z, o);
   }
   fim() {
-    const g = new T.BufferGeometry(), f = (n, a, k) => g.setAttribute(n, new T.Float32BufferAttribute(a, k));
-    f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('uv', this.u, 2); f('aM', this.m, 1); g.setIndex(this.i); return g;
+    const g = new T.BufferGeometry(), f = (n, { a, length }, k) => g.setAttribute(n, new T.BufferAttribute(a.slice(0, length), k)), I = this.i.a.subarray(0, this.i.length);
+    f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('uv', this.u, 2); f('aM', this.m, 1);
+    g.setIndex(new T.BufferAttribute(this.p.length / 3 < 65536 ? Uint16Array.from(I) : I.slice(), 1)); return solta(g);
   }
   malha(m = pecas()) { const o = new T.Mesh(this.fim(), m); o.castShadow = o.receiveShadow = true; return o; }
 }

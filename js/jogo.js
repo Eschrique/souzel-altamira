@@ -16,7 +16,7 @@ import { Veiculos } from './veiculos.js';
 import { Rua } from './rua.js';
 import { carregaGente } from './pessoa.js';
 import { carregaArvores } from './arvores.js';
-import { carregaMateriais, carregaObjetos } from './materiais.js';
+import { carregaMateriais, carregaObjetos, sobe } from './materiais.js';
 import { carregaModelos } from './modelos.js';
 import { carregaLoja } from './loja.js';
 import { UI } from './ui.js';
@@ -26,9 +26,13 @@ const guarda = { le: k => { try { return localStorage.getItem(k); } catch { retu
 const QUAL = {
   alta: { nuvem: 768, faixas: 40, sombra: 4096, nS: 16, reflexo: 0.6, msaa: 4, ao: 14, vol: 22, movimento: 1, bloom: 1, bosque: 25, arvores: 5000, gente: 110, escala: 1.5, fino: 1 },
   media: { nuvem: 512, faixas: 40, sombra: 2048, nS: 10, reflexo: 0.4, msaa: 2, ao: 8, vol: 12, movimento: 1, bloom: 1, bosque: 10, arvores: 2600, gente: 70, escala: 1.25, fino: 1 },
-  baixa: { nuvem: 256, faixas: 24, sombra: 2048, nS: 6, reflexo: 0, msaa: 0, ao: 5, vol: 0, movimento: 0, bloom: 0, bosque: -30, arvores: 1000, gente: 30, escala: 1 },
+  baixa: { nuvem: 256, faixas: 24, sombra: 2048, nS: 6, reflexo: 0, msaa: 0, ao: 5, vol: 0, movimento: 0, bloom: 0, bosque: -30, arvores: 1000, gente: 30, escala: 1, placa: 1024 },
+  minima: { nuvem: 128, faixas: 16, sombra: 1024, nS: 4, reflexo: 0, msaa: 0, ao: 4, vol: 0, movimento: 0, bloom: 0, bosque: -50, arvores: 500, gente: 14, escala: 0.75, placa: 512 },
 };
-const nomeQ = [par.get('q'), guarda.le('imperio-q')].find(k => QUAL[k]) || (matchMedia('(pointer:coarse)').matches ? 'media' : 'alta'), q = QUAL[nomeQ];
+// celular sem memória fecha a página sem avisar. A marca só sai depois de um tempo de jogo: se ainda está aqui, a última abertura morreu, e esta desce um degrau
+const escolhida = [par.get('q'), guarda.le('imperio-q')].find(k => QUAL[k]) || (matchMedia('(pointer:coarse)').matches ? 'baixa' : 'alta');
+const caiu = guarda.le('imperio-abrindo') && escolhida !== 'minima', nomeQ = caiu ? { alta: 'media', media: 'baixa', baixa: 'minima' }[escolhida] : escolhida, q = QUAL[nomeQ];
+if (caiu) guarda.poe('imperio-q', nomeQ); guarda.poe('imperio-abrindo', '1'); let perdeu = false; const abriu = () => { if (!perdeu) guarda.poe('imperio-abrindo', null); };
 sombraSuave.n = q.nS;
 
 function progresso(v, t) { $('cargaB').style.transform = `scaleX(${v})`; if (t) $('cargaT').textContent = t; return new Promise(r => setTimeout(r)); }
@@ -41,15 +45,16 @@ async function inicia() {
   const L = new T.TextureLoader();
   const [modelos, { jet, ...barcos }, pessoas, arvores, objetos, loja] = await Promise.all([
     carregaModelos('carros').then(anda), carregaModelos('barcos').then(anda),
-    carregaGente(R, nomeQ !== 'alta').then(anda), carregaArvores().then(anda), carregaObjetos().then(anda), carregaLoja(nomeQ !== 'alta').then(anda), carregaMateriais(R, nomeQ === 'alta' ? 1024 : 512).then(anda), ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
-    ...nomes.map(async n => { const t = anda(await L.loadAsync(`tex/${n}.webp`)); t.wrapS = t.wrapT = /folhas|ramo|arvore/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/_n$|ruido/.test(n)) t.colorSpace = T.SRGBColorSpace; tex[n] = t; }),
+    carregaGente(R, nomeQ !== 'alta').then(anda), carregaArvores().then(anda), carregaObjetos(R, q.placa).then(anda), carregaLoja(R, nomeQ !== 'alta').then(anda), carregaMateriais(R, nomeQ === 'alta' ? 1024 : 512).then(anda), ceu.carrega('').then(anda), document.fonts.load('600 20px Sofia').catch(() => {}),
+    ...nomes.map(async n => { const t = anda(await L.loadAsync(`tex/${n}.webp`)); t.wrapS = t.wrapT = /folhas|ramo|arvore/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/_n$|ruido/.test(n)) t.colorSpace = T.SRGBColorSpace; tex[n] = sobe(R, t); }),
   ]);
   U.uRuido.value = tex.ruido;
   await progresso(0.75, 'Levantando a cidade');
   const salvo = le(guarda.le(CHAVE)), antigo = salvo || guarda.le('imperio-herdado') ? 0 : herda(guarda.le('imperio-v1')), jogo = new Jogo(salvo);
   if (antigo) { jogo.e.caixa += antigo; guarda.poe('imperio-herdado', '1'); jogo.avisa(`A cidade é outra. Seu jogo anterior virou ${reais(antigo)} em caixa`, 'bom'); }
+  if (caiu) jogo.avisa('O jogo fechou sozinho da última vez, então abri com a imagem mais leve. Dá para trocar em Ajustes', 'ruim');
   await progresso(0.8, 'Chamando os moradores');
-  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos, barcos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q), jets = new Jets(cena, jet), fundo = new Fundo(cena, q, tex);
+  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos, barcos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade, q), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q), jets = new Jets(cena, jet), fundo = new Fundo(cena, q, tex);
   agua.esconde.push(...rua.povo.malhas, veic.farol, ...veic.tipos, ...veic.medios, ...veic.longe, cidade.pocas, predios.marca);
   predios.atualiza(jogo);
 
@@ -64,7 +69,7 @@ async function inicia() {
     cam.position.set(C.x + Math.sin(C.g) * Math.cos(C.i) * C.d, foco.y + Math.sin(C.i) * C.d + 2, C.z + Math.cos(C.g) * Math.cos(C.i) * C.d);
     cam.position.y = Math.max(cam.position.y, altura(cam.position.x, cam.position.z) + 4); cam.lookAt(foco.x, foco.y + 3, foco.z); cam.updateMatrixWorld();
   };
-  let escala = Math.min(devicePixelRatio, q.escala);
+  let escala = Math.min(devicePixelRatio, q.escala * (innerWidth * innerHeight < 5e5 ? 1.4 : 1)), nSombra = 0; // tela de celular tem poucos pontos: dá para desenhar mais fino
   let abre = 0; // a lente abre um pouco na corrida
   const lente = () => { cam.aspect = innerWidth / innerHeight; cam.fov = mapa ? 36 : (cam.aspect < 1 ? 66 : 54) + abre; cam.near = mapa ? 3 : 0.25; cam.updateProjectionMatrix(); };
   const verMapa = v => { mapa = v; tec.clear(); if (v) Object.assign(A, { x: rua.p.x, z: rua.p.z, d: Math.max(150, A.d) }), Object.assign(C, A); lente(); ef.novo = true; document.body.classList.toggle('mapa', v); $('mapa').textContent = v ? 'Voltar à rua' : 'Mapa'; };
@@ -134,7 +139,7 @@ async function inicia() {
     t += dt; U.uT.value = t; poeCam(dt);
     ceu.hora(horaFixa ?? jogo.hora); const r = mapa ? Math.min(520, Math.max(70, C.d * 0.95)) : 62; const { x: cX, y: cY, z: cZ } = cam.position, ag = !mapa && cY < 1.5 && terra(cX, cZ) < 2 ? onda(cX, cZ, t) : -99, sub = molha || cY < ag; ef.sub = sub ? ag : undefined; agua.teto.visible = sub; agua.m.visible = !sub; agua.u.uAqui.value.set(cX, cZ); fundo.atualiza(sub, cam, t, rua.p); rua.pedras = fundo.pedras; rua.ator.molhado(sub || mapa ? 0 : rua.nado, rua.nivel); ceu.segue(foco, Math.pow(1.25, Math.ceil(Math.log(r) / Math.log(1.25))));
     cidade.atualiza(cam, t); jets.atualiza(jogo.e.jet?.x !== undefined && jogo.e.jet, t, cam); for (const g of rua.gotas.splice(0)) agua.respinga(...g); agua.mexe(R, dt, mapa ? foco : rua.p, rua.corpos()); predios.perto(cam); ceu.nuvens(false); veic.meuCarro(jogo.e.carro); veic.atualiza(jogo, t, dt * Math.max(ui.vel, ui.vel ? 1 : 0), mapa ? foco : rua.p, mapa ? Math.max(260, C.d * 1.5) : 420, rua.dirige ? jogo.e.carro : null, cam); R.info.reset();
-    R.shadowMap.needsUpdate = true; R.shadowMap.autoUpdate = true;
+    R.shadowMap.needsUpdate = R.shadowMap.autoUpdate = !q.placa || !(nSombra++ % 2); // nas qualidades leves, sombra quadro sim, quadro não
     if (mapa || terra(rua.p.x, rua.p.z) < 190) agua.reflete(R, cena, cam); ef.pinta(cena, cam, ceu, dt);
     ui.etiquetas((l, y = 17) => { proj.set(l.x, y, l.z).project(cam); return mapa && proj.z < 1 && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1 && C.d < 520 ? [(proj.x + 1) / 2 * innerWidth, (1 - proj.y) / 2 * innerHeight] : null; });
   };
@@ -143,12 +148,12 @@ async function inicia() {
     teclado(dt); rua.gente(ui.vel ? dt : 0, mapa ? foco : rua.p, cam, true); if (ui.vel) jogo.tick(dt * ui.vel); desenha(dt);
     if ((tUI += dt) > 0.25) { tUI = 0; predios.atualiza(jogo); ui.pinta(); const a = !mapa && rua.acao(), b = $('acao'); b.hidden = !a; if (a && b.lastElementChild.textContent !== a[0]) b.lastElementChild.textContent = a[0]; }
     atlas.radar(!mapa, dt); { const f = $('folego'), v = !mapa && !rua.dirige && !rua.pilota && rua.ar < 0.995; if (f.hidden === v) f.hidden = !v; if (v) { f.lastElementChild.firstElementChild.style.transform = `scaleX(${rua.ar.toFixed(3)})`; f.classList.toggle('baixo', rua.ar < 0.25); } }
-    if ((tSalva += dt) > 10) { tSalva = 0; salva(); }
+    if ((tSalva += dt) > 10) { tSalva = 0; salva(); abriu(); }
     // mantém a fluidez baixando a resolução quando o aparelho não acompanha
     media += (dt - media) * 0.04; if (!par.has('fixo') && t > 4 && media > 1 / 32 && (lento += dt) > 2.5 && escala > 0.6) { escala = Math.max(0.6, escala * 0.84); tamanho(); lento = 0; media = 1 / 45; } else if (media < 1 / 40) lento = 0;
   };
-  addEventListener('visibilitychange', () => { if (document.hidden) salva(); }); addEventListener('pagehide', salva);
-  tela.addEventListener('webglcontextlost', e => { e.preventDefault(); salva(); location.reload(); });
+  addEventListener('visibilitychange', () => { if (document.hidden) { salva(); abriu(); } }); addEventListener('pagehide', () => { salva(); abriu(); });
+  tela.addEventListener('webglcontextlost', e => { e.preventDefault(); salva(); perdeu = true; guarda.poe('imperio-abrindo', '1'); location.reload(); });
 
   await progresso(0.88, 'Acendendo o céu');
   ceu.hora(horaFixa ?? jogo.hora); ceu.nuvens(true); ceu.hEnv = null; Object.assign(C, A); desenha(0.016); molha = false; desenha(0.016); ceu.hEnv = null;
@@ -156,5 +161,5 @@ async function inicia() {
   if (par.has('teste')) window.J = { U, jogo, rua, cena, cidade, veic, ef, atlas, verMapa, age, fundo, agua, passa: (n, x = 0, z = 0, k, v) => { for (let i = 0; i < n; i++) { rua.passo(0.033, x, z, k, false, v); rua.gente(0.033, rua.p, cam, true); } }, A, C, R, ceu, ui, predios, desenha, cam, hora: h => { horaFixa = h; ceu.hora(h); ceu.nuvens(true); ceu.hEnv = null; ceu.hora(h); }, pronto: true };
   if (!par.has('parado')) requestAnimationFrame(ms => { ant = ms; requestAnimationFrame(quadro); });
 }
-inicia().catch(e => { console.error(e); $('cargaT').textContent = 'Não foi possível abrir o jogo. Verifique a conexão e se o navegador tem WebGL 2 ligado, depois recarregue a página.'; });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// guardar o jogo no aparelho baixa tudo de novo: só depois de a cidade abrir, para não disputar memória com ela
+inicia().then(() => { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); }).catch(e => { console.error(e); $('cargaT').textContent = 'Não foi possível abrir o jogo. Verifique a conexão e se o navegador tem WebGL 2 ligado, depois recarregue a página.'; });

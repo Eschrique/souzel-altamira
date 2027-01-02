@@ -1,6 +1,7 @@
 // Móveis, alimentos e embalagens das lojas: peças escaneadas e rótulos numa folha só; cada loja vira uma malha única
 import * as T from './vendor/three.module.min.js';
 import { gancho } from './ceu.js';
+import { folha } from './materiais.js';
 
 const ok = r => { if (!r.ok) throw new Error(r.url + ': ' + r.status); return r; }, L = 4096, A = 2560;
 const px = (x, y) => [x / L, y / A], BRANCO = [1600 / L, 2380 / A]; // pano liso: recebe qualquer cor
@@ -45,9 +46,9 @@ function roupa(f, p) { // contorno com volume no meio
   for (const s of [1, -1]) { const b = f.p.length / 3; for (const [x, y] of p) { f.p.push(x * s, y, s * e * (1 - Math.min(0.7, Math.abs(x) * 2.4))); const n = new T.Vector3(x * s * 1.8, 0.1, s).normalize(); f.n.push(n.x, n.y, n.z); f.u.push(BRANCO[0] + x * s * 0.05, BRANCO[1] + y * 0.05); f.c.push(1, 1, 1); } for (const [a, c, d] of tri) f.i.push(...(s > 0 === (p[c][0] - p[a][0]) * (p[d][1] - p[a][1]) > (p[c][1] - p[a][1]) * (p[d][0] - p[a][0]) ? [b + a, b + c, b + d] : [b + a, b + d, b + c])); }
 }
 
-export async function carregaLoja(leve) {
+export async function carregaLoja(R, leve) {
   const [D, bin] = await Promise.all([fetch('data/loja.json').then(ok).then(r => r.json()), fetch('data/loja.bin').then(ok).then(r => r.arrayBuffer())]);
-  const [map, normalMap, arm] = await Promise.all(['loja', 'loja_n', 'loja_arm'].map(async n => { const b = await fetch(`tex/${n}.webp`).then(ok).then(r => r.blob()), i = await createImageBitmap(b, leve ? { resizeWidth: n === 'loja' ? 2048 : 1024, resizeQuality: 'high' } : {}), t = new T.Texture(i); t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; return t; })); map.colorSpace = T.SRGBColorSpace;
+  const [map, normalMap, arm] = await Promise.all(['loja', 'loja_n', 'loja_arm'].map(n => folha(R, n, leve && (n === 'loja' ? 2048 : 1024))));
   // a luz do teto da loja soma um pouco à que entra pela frente, como nas paredes
   const mat = gancho(new T.MeshStandardMaterial({ map, normalMap, roughnessMap: arm, metalnessMap: arm, metalness: 0.5, roughness: 1, vertexColors: true, side: T.DoubleSide }), 'loja', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.93,.82)*(.36+.04*uNoite);'); });
   const m = {}; for (const n in D) { const d = D[n]; m[n] = { p: new Float32Array(bin, ...d.p), n: Float32Array.from(new Int8Array(bin, ...d.n), v => v / 127), u: Float32Array.from(new Uint16Array(bin, ...d.u), v => v / 65535), i: new Uint16Array(bin, ...d.i), t: d.t }; }

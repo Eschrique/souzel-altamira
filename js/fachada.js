@@ -1,6 +1,7 @@
 // Desenho dos prédios: casco das lojas em que se entra, torres, hotéis, letreiros e o que vai no telhado
 import * as T from './vendor/three.module.min.js';
 import { gancho } from './ceu.js';
+import { descarta } from './materiais.js';
 import { M, copias } from './geo.js';
 
 const conc = { c: 0x8d8b85, m: M.concreto }, teto = { c: 0x7b7973, m: M.concreto };
@@ -93,7 +94,7 @@ const LETREIROS = [], letreiro = (l, r, x, y, z, giro, w, h, c) => LETREIROS.pus
 export function letreiros() {
   const c = document.createElement('canvas'), W = 1024, H = 128; c.width = W * 2; c.height = H * 16; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
   NOMES.forEach((n, i) => { const X = (i >> 4) * W, Y = (i & 15) * H, hot = i < HOTEIS.length; if (!hot) { x.fillStyle = ['#17303a', '#5a1f1c', '#efe9da', '#1f3d2c', '#23242a', '#c9923a'][i % 6]; x.fillRect(X, Y, W, H); } let t = 104; do x.font = `${hot ? 'italic 700' : '650'} ${t -= 4}px Sofia, sans-serif`; while (x.measureText(n).width > W * 0.92); x.fillStyle = hot ? '#fff' : i % 6 === 2 || i % 6 === 5 ? '#1c1e1d' : '#f6f0e0'; x.fillText(n, X + W / 2, Y + H * 0.54); });
-  const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; const m = new T.MeshStandardMaterial({ map, roughness: 0.5, alphaTest: 0.4, side: T.DoubleSide });
+  const map = descarta(new T.CanvasTexture(c)); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; const m = new T.MeshStandardMaterial({ map, roughness: 0.5, alphaTest: 0.4, side: T.DoubleSide });
   gancho(m, 'letreiros', sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aL;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=vMapUv*vec2(.5,.0625)+aL;'); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*(.05+1.6*uNoite);'); });
   const l = LETREIROS.splice(0), o = copias(new T.PlaneGeometry(1, 1), l.map(([x, y, z, g, w, h, , c]) => [x, y, z, g, c ?? 0xffffff, [w, h, 1]]), m); o.geometry.setAttribute('aL', new T.InstancedBufferAttribute(Float32Array.from(l.flatMap(q => [(q[6] >> 4) * 0.5, 1 - ((q[6] & 15) + 1) / 16])), 2)); o.castShadow = false; o.frustumCulled = false; return o;
 }

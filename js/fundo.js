@@ -1,6 +1,7 @@
 // O fundo do mar perto de quem mergulha: paredões de recife cobertos de coral, campos de capim-marinho, cardumes e tartarugas. Só existe enquanto a câmera está embaixo d'água
 import * as T from './vendor/three.module.min.js';
 import { gancho, U } from './ceu.js';
+import { descarta } from './materiais.js';
 import { NIVEL, altura, terra, fbm } from './mapa.js';
 
 const H = (x, y, k) => { const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); }, TAU = Math.PI * 2, CEL = 1.3, RAIO = 34, LADO = 27;
@@ -9,8 +10,8 @@ const junta = l => { const P = [], C = [], I = []; for (const [g, cor, mexe = (x
 const topo = (a, b, h) => v => a.map((q, i) => q + (b[i] - q) * Math.min(1, Math.max(0, v[1] / h)));
 
 // quatro recortes desenhados uma vez, em tons de cinza: leque rendado, gorgônia ramificada, anêmona e capim-marinho
-function recortes() {
-  const N = 512, K = 2, c = Object.assign(document.createElement('canvas'), { width: N * 2 * K, height: N * 2 * K }), g = c.getContext('2d', { willReadFrequently: true }); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; g.lineCap = 'round'; g.scale(K, K);
+function recortes(K) {
+  const N = 512, c = Object.assign(document.createElement('canvas'), { width: N * 2 * K, height: N * 2 * K }), g = c.getContext('2d', { willReadFrequently: true }); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; g.lineCap = 'round'; g.scale(K, K);
   const traco = (x, y, a, b, w, t) => { const v = Math.round(255 * t); g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(a, b); g.stroke(); }, em = (i, f) => { g.save(); g.translate(i % 2 * N, (i >> 1) * N); g.beginPath(); g.rect(2, 2, N - 4, N - 4); g.clip(); f(); g.restore(); };
   em(0, () => { // leque: malha fina entre nervuras que se abrem
     const dentro = (x, y) => { const X = (x - 256) * 1.65, a = Math.atan2(X, 500 - y), d = Math.hypot(X, 500 - y); return Math.abs(a) < 1.15 && d < (428 + 38 * Math.sin(a * 7 + 1) + 20 * Math.sin(a * 17)) * (1 - a * a * 0.13); }, p = []; for (let i = 0; i < 26000 && p.length < 5200; i++) { const x = r() * N, y = r() * N; if (dentro(x, y) && !p.some(q => Math.abs(q[0] - x) < 4.6 && Math.hypot(q[0] - x, q[1] - y) < 4.6)) p.push([x, y]); }
@@ -23,7 +24,7 @@ function recortes() {
   em(2, () => { for (let i = 0; i < 150; i++) { const a = (r() - 0.5) * 3.3, L = 150 + r() * 200, k = (r() - 0.5) * 0.7; let x = 256 + a * 9, y = 490; for (let j = 0; j < 14; j++) { const q = a + k * j / 14, b = x + Math.sin(q) * L / 14, d = y - Math.cos(q) * L / 14; traco(x, y, b, d, 7 - j * 0.3, 0.35 + 0.045 * j); x = b; y = d; } traco(x, y, x, y, 7, 1); } });
   em(3, () => { for (let i = 0; i < 20; i++) { const a = (r() - 0.5) * 0.5, L = 260 + r() * 230, k = (r() - 0.5) * 0.9; let x = 256 + (r() - 0.5) * 190, y = 510; for (let j = 0; j < 22; j++) { const q = a + k * (j / 22) ** 2, b = x + Math.sin(q) * L / 22, d = y - Math.cos(q) * L / 22; traco(x, y, b, d, 12 * (1 - (j / 22) ** 3) + 1.5, 0.35 + 0.022 * j + r() * 0.06); x = b; y = d; } } });
   const L = N * 2 * K, d = g.getImageData(0, 0, L, L).data, o = new Uint8Array(d.length); for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) { const i = (y * L + x) * 4, j = ((L - 1 - y) * L + x) * 4, a = d[i + 3], v = a > 40 ? d[i] : 165; o[j] = o[j + 1] = o[j + 2] = v; o[j + 3] = a; }
-  const t = new T.DataTexture(o, L, L); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new T.DataTexture(o, L, L); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return descarta(t);
 }
 // n folhas curvas cruzadas com o recorte i, de 1 m, com o pé na origem
 function folhas(i, n, curva) { const P = [], N = [], V = [], I = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI + 0.3 * k, c = Math.cos(a), s = Math.sin(a), b = P.length / 3; for (let y = 0; y <= 5; y++) for (let x = 0; x <= 4; x++) { const u = x / 4, v = y / 5, w = u - 0.5, z = curva * (w * w * 1.6 + v * v * 0.35) * (k % 2 ? -1 : 1); P.push(c * w - s * z, v, s * w + c * z); N.push(-s * 0.55, 0.8, c * 0.55); V.push((i % 2 + 0.006 + u * 0.988) / 2, (1 - (i >> 1) + 0.006 + v * 0.988) / 2); if (x < 4 && y < 5) { const q = b + y * 5 + x; I.push(q, q + 1, q + 6, q, q + 6, q + 5); } } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(V, 2)); g.setIndex(I); return g; }
@@ -52,7 +53,7 @@ const ROXO = [0xe07ad0, 0xc46cc8, 0xf08ab8, 0xa878d8], FOGO = [0xe8742a, 0xd9541
 export class Fundo {
   constructor(cena, q, tex) {
     this.g = new T.Group(); this.g.visible = false; cena.add(this.g); this.o = new T.Object3D(); this.cor = new T.Color(); this.cx = this.cz = 1e9; this.pedras = []; this.cascas = [0, 1, 2].map(casca);
-    const rec = balanca(new T.MeshStandardMaterial({ map: recortes(), alphaTest: 0.38, side: T.DoubleSide, roughness: 0.85, alphaToCoverage: !!q.msaa }), 'recorte', 'float q=position.y*position.y*.11;vec2 f=instanceMatrix[3].xz;transformed.x+=q*(sin(uT*1.1+f.x*.35)+.5*sin(uT*2.3+f.y));transformed.z+=q*sin(uT*.9+f.y*.4);');
+    const rec = balanca(new T.MeshStandardMaterial({ map: recortes(q.placa ? 1 : 2), alphaTest: 0.38, side: T.DoubleSide, roughness: 0.85, alphaToCoverage: !!q.msaa }), 'recorte', 'float q=position.y*position.y*.11;vec2 f=instanceMatrix[3].xz;transformed.x+=q*(sin(uT*1.1+f.x*.35)+.5*sin(uT*2.3+f.y));transformed.z+=q*sin(uT*.9+f.y*.4);');
     const g0 = rec.onBeforeCompile; rec.onBeforeCompile = sh => { g0(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=2.1;').replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); }; // a luz atravessa o coral fino
     const duro = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide });
     // rocha: foto de chão coralino nos três eixos, mais clara em cima e escura nas fendas e por baixo
