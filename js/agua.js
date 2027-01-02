@@ -50,11 +50,11 @@ export class Agua {
        ${q.reflexo ? 'vec4 pr=uMt*vec4(p.x,' + NIVEL + ',p.y,1.);vec2 uv=pr.xy/pr.w+n*vec2(.16,.30)*min(1.,60./d+.25);vec4 rr=textureLod(uRef,clamp(uv,.002,.998),1.2+2.2*smoothstep(60.,700.,d));ref=mix(ref,min(rr.rgb,ref*1.3),rr.a); /* nuvem estourada no reflexo vira mancha de leite */' : ''}
        float cais=step(${CAIS[0]}.,p.x)*step(p.x,${CAIS[1]}.)*step(-2.,p.y)*step(p.y,60.);
        float sn=sombraNuvem(vMundo);vec3 amb=textureLod(uLut,vec2(.5,.7),6.).rgb,luz=uLuzSol*max(uSol.y,0.)*sn*.32+amb;
-       float doce=smoothstep(-740.,-840.,p.x)*smoothstep(-1440.,-1400.,p.x)*smoothstep(10.,-70.,p.y),mar_=smoothstep(1040.,1150.,p.x)*(1.-doce);
+       float doce=smoothstep(-740.,-840.,p.x)*smoothstep(-1440.,-1400.,p.x)*smoothstep(10.,-70.,p.y),mar_=smoothstep(1040.,1150.,p.x)*(1.-doce),dentro=(1.-mar_)*(1.-doce)*smoothstep(40.,-140.,p.y); // a baía entre as pontes é funda e verde
        // o fundo de areia aparece no raso: a água come primeiro o vermelho, depois o verde
-       float prof=mix(clamp(fora*.09,0.,9.),9.,cais)+h.x,cam=max(prof,0.)*(.55+.75/max(nv,.35));vec2 pf=p-v.xz/max(v.y,.35)*prof*.5+n*prof;
+       float prof=mix(clamp(fora*(.09+.16*dentro),0.,9.+11.*dentro),9.,cais)+h.x,cam=max(prof,0.)*(.55+.75/max(nv,.35));vec2 pf=p-v.xz/max(v.y,.35)*prof*.5+n*prof;
        vec3 areia=vec3(.60,.52,.37)*(.75+.4*texture2D(uRuido,pf*.05).r)*(1.+1.3*caustica(pf,uT)*smoothstep(110.,15.,d)*smoothstep(.1,.8,prof)*smoothstep(7.,1.5,prof)*sn*step(.05,uSol.y));
-       vec3 passa=exp(-cam*mix(vec3(.46,.105,.085),vec3(.50,.42,.75),doce)),turva=mix(mix(mix(vec3(.006,.060,.075),vec3(.003,.066,.140),mar_),mix(vec3(.012,.115,.110),vec3(.009,.150,.180),mar_),exp(-max(fora,0.)*.014)),vec3(.030,.050,.022),doce);
+       vec3 passa=exp(-cam*mix(vec3(.46,.105,.085),vec3(.50,.42,.75),doce)),turva=mix(mix(mix(vec3(.006,.060,.075),vec3(.003,.066,.140),mar_),mix(vec3(.012,.115,.110),vec3(.009,.150,.180),mar_),exp(-max(fora,0.)*.014)),vec3(.030,.050,.022),doce);turva=mix(turva,mix(vec3(.010,.050,.052),vec3(.016,.082,.074),exp(-max(fora,0.)*.02)),dentro);
        vec3 corpo=(areia*passa*.62+turva*(1.-passa))*luz*1.1;
        // luz do sol atravessa a crista
        float crista=clamp(h.x*1.1+ra.r*1.6+.12,0.,1.);corpo+=mix(vec3(.02,.26,.22),vec3(.05,.07,.02),doce)*uLuzSol*sn*crista*(.10+.55*pow(max(dot(-v,normalize(vec3(uSol.x,.12,uSol.z))),0.),3.))*.30;

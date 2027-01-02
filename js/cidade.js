@@ -2,7 +2,7 @@
 import * as T from './vendor/three.module.min.js';
 import { U, gancho } from './ceu.js';
 import { Geo, M, copias, lataria, pecas } from './geo.js';
-import { torre, hotel, letreiros } from './fachada.js';
+import { torre, torreBaia, hotel, letreiros } from './fachada.js';
 import { onda } from './mar.js';
 import { poeCasa, COMUNS } from './casas.js';
 import { XS, ZS, MX, MZ, CAIS, LOTES, BERCOS, FORNECEDOR, CENTRO, CASA, CASAS, ESTRADAS, quadra, urbana } from './malha.js';
@@ -122,7 +122,7 @@ function pedraGeo() { const g = new T.IcosahedronGeometry(1, 1), P = g.attribute
 const folha = (tex, chave) => gancho(new T.MeshStandardMaterial({ map: tex.folhas, alphaTest: 0.42, side: T.DoubleSide, roughness: 0.78, alphaToCoverage: true }), chave, sh => {
   // luz atravessa a folha: um pouco do sol vem de trás, e o vento balança a copa
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{float f=instanceMatrix[3].x*.3+instanceMatrix[3].z*.2;transformed.xz+=vec2(sin(uT*1.3+f+position.y),cos(uT*1.1+f+position.x))*.045*max(position.y+1.,0.);}');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'if(length(vViewPosition)<2.6+.9*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))))discard; /* some em pontinhos colada na câmera */float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor=vec3(.012);material.specularF90=.06;') // sem isto a copa contra o sol fica branca
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.8,1.,.4)*directionalLights[0].color*.045*sombraNuvem(vMundo);');
 });
@@ -163,6 +163,9 @@ export function porSetor(geo, lista, m = pecas(), lado = 240) {
 }
 const ponto = () => { const g = new Geo(), e = { c: 0x34383a, m: M.metal }; for (const x of [-1.9, 1.9]) for (const z of [-0.6, 0.6]) g.caixa(0.09, 2.5, 0.09, x, 0, z, e); g.caixa(4.4, 0.12, 1.8, 0, 2.5, 0.05, e); g.caixa(3.7, 0.08, 0.45, 0, 0.45, -0.3, { c: 0x7a5636, m: M.madeira }); g.caixa(3.7, 1.7, 0.03, 0, 0.6, -0.62, { c: 0x59646a, m: M.piso }); g.caixa(1.1, 1.7, 0.1, 2.5, 0.5, 0, { c: 0x9c331b }); g.caixa(0.3, 0.05, 1.2, 0, 2.46, 0, { c: 0xfff0d0, m: M.luz }); return g.fim(); };
 const banca = () => { const g = new Geo(); g.caixa(3.6, 2.5, 2, 0, 0, 0, { c: 0x355f4c, m: M.metal, topo: { c: 0x2a4a3c, m: M.metal } }); g.caixa(3.9, 0.12, 2.9, 0, 2.5, 0.3, { c: 0x2a4a3c, m: M.metal }); g.caixa(3.2, 1.7, 0.1, 0, 0.6, 1.02, { c: 0x4a4d4c, m: M.vitrine }); return g.fim(); };
+
+// as duas torres curvas da beira da baía: [x, z, andares]
+const GEMEAS = [[394, -384, 34], [406, -442, 42]], naTorre = (x, z, m) => GEMEAS.some(t => Math.abs(t[0] - x) < 20 + m && Math.abs(t[1] - z) < 28 + m);
 
 export function monta(cena, tex, q, arvores, objetos, modelos) {
   const r = dado(42), mC = chao(tex, 1), mT = chao(tex, 0), g = new Geo(), fora = { sol: {}, estacionados: [], lod: [] }, geos = {}, geo = (x, z) => geos[setor(x, z)] ??= new Geo();
@@ -232,6 +235,7 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
   for (let x = -740; x <= 370; x += 55) { pos.push([x, 0.02, -17.5, 0]); pocas.push([x, -15]); }
   cena.add(...porSetor(po.fim(), pos)); cena.add(fora.pocas = luzes(pocas.map(([x, z, y = 0]) => [x, 0.17 + y, z, 0, 19, 19]), [1, 0.74, 0.48], 0.105));
 
+  for (const [x, z, n] of GEMEAS) barra(...torreBaia(geo(x, z), x, z, n));
   // vegetação: mata nos morros, árvores nas calçadas e nos lotes vagos, palmeiras na orla
   const mF = folha(tex, 'folha');
   const perto = [], longe = [], palm = [], tom = () => new T.Color().setHSL(0.2 + r() * 0.12, 0.2 + r() * 0.2, 0.52 + r() * 0.18).getHex();
@@ -258,16 +262,16 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
     const s = 0.95 + r() * 1.1; longe.push([x, h - 0.3, z, r() * 6, tom(), s]);
   }
   // palmeiras: fila na avenida da praia, orla da baía, ilhas e beira das lagoas
-  const palmeira = (x, z, k = 1) => { if (CASAS.some(c => Math.hypot(c.x - x, c.z - z) < 25)) return; const t = terra(x, z), c = distCidade(x, z), e = distEstrada(x, z); if (t > 7 && c > 1 && e > 13.5 && altura(x, z) < 3) palm.push([x, altura(x, z) - 0.2, z, r() * 6, null, (0.85 + r() * 0.5) * k]); };
+  const palmeira = (x, z, k = 1) => { if (naTorre(x, z, 2) || CASAS.some(c => Math.hypot(c.x - x, c.z - z) < 25)) return; const t = terra(x, z), c = distCidade(x, z), e = distEstrada(x, z); if (t > 7 && c > 1 && e > 13.5 && altura(x, z) < 3) palm.push([x, altura(x, z) - 0.2, z, r() * 6, null, (0.85 + r() * 0.5) * k]); };
   for (let z = -60; z > -930; z -= 11) palmeira(1093 + r() * 1.5, z, 1.15); for (let i = 0; i < 90; i++) palmeira(1098 + r() * 26, -20 - r() * 900); for (let z = -60; z > -930; z -= 13) palmeira(374 + r() * 12, z, 1.1);
   for (let z = -60; z > -850; z -= 15) palmeira(655 - r() * 14, z); for (const [a, b, u, v, ] of ILHAS) for (let i = 0; i < 26; i++) { const g = r() * 6.283, d = r() ** 0.5 * 0.86; palmeira(a + Math.cos(g) * u * d, b + Math.sin(g) * v * d); }
   for (let i = 0; i < 150; i++) palmeira(-1300 + r() * 520, -20 - r() * 900);
   // jardim da orla: copas e palmeiras em grupos no gramado entre a cidade e a água
-  for (let i = 0, n = 0; i < 6000 && n < q.arvores * 0.3; i++) { const x = 330 + r() * 850, z = 90 - r() * 1090; if (fbm(x * 0.03, z * 0.03) < 0.4 || terra(x, z) < 16 || distCidade(x, z) < 5 || distEstrada(x, z) < 19 || altura(x, z) < -0.05 || x > 1085 || CASAS.some(c => Math.hypot(c.x - x, c.z - z) < 30)) continue; n++; if (r() < 0.45) palmeira(x, z, 1.1); else perto.push([x, altura(x, z), z, r() * 6, tom(), 0.5 + r() * 0.5]); }
+  for (let i = 0, n = 0; i < 6000 && n < q.arvores * 0.3; i++) { const x = 330 + r() * 850, z = 90 - r() * 1090; if (fbm(x * 0.03, z * 0.03) < 0.4 || terra(x, z) < 16 || distCidade(x, z) < 5 || distEstrada(x, z) < 19 || altura(x, z) < -0.05 || x > 1085 || naTorre(x, z, 3) || CASAS.some(c => Math.hypot(c.x - x, c.z - z) < 30)) continue; n++; if (r() < 0.45) palmeira(x, z, 1.1); else perto.push([x, altura(x, z), z, r() * 6, tom(), 0.5 + r() * 0.5]); }
   // mata densa até a água, como nas ilhas do sul da Flórida; some nas praias, nos píeres, nas casas e ao longo das pistas
   { const l = [], P = 6.5; for (let x = -1470; x < 1300; x += P) { const meio = x > -792 && x < 330; for (let z = -1040; z < (meio ? -610 : 900); z += P) {
     const a = x + (r() - 0.5) * P, b = z + (r() - 0.5) * P, t = terra(a, b); if (t < 3.5 || a > 1078 && b < 60) continue; const beira = t < 15, n = fbm(a * 0.022 + 7, b * 0.022); if (r() > (beira ? 0.97 : n > 0.4 ? 0.96 : 0.06) * (x < -790 ? 0.2 : meio ? 0.55 : 1)) continue;
-    if (distCidade(a, b) < 7 || distEstrada(a, b) < 18 || altura(a, b) > 14 || Math.abs(a - 40) < 30 || CASAS.some(c => Math.hypot(c.x - a, c.z - b) < 30) || PIERES.some(p => Math.hypot(p.x - a, p.z - b) < 15 || Math.hypot(p.px - a, p.pz - b) < 15) || Math.hypot(a - FAROL[0], b - FAROL[1] + 24) < 16) continue;
+    if (naTorre(a, b, 3) || distCidade(a, b) < 7 || distEstrada(a, b) < 18 || altura(a, b) > 14 || Math.abs(a - 40) < 30 || CASAS.some(c => Math.hypot(c.x - a, c.z - b) < 30) || PIERES.some(p => Math.hypot(p.x - a, p.z - b) < 15 || Math.hypot(p.px - a, p.pz - b) < 15) || Math.hypot(a - FAROL[0], b - FAROL[1] + 24) < 16) continue;
     const e = (beira ? 0.85 : 1.25) + r() * 0.7; l.push([a, altura(a, b) - 0.25, b, r() * 6, new T.Color().setHSL(0.19 + r() * 0.08, 0.1 + r() * 0.2, 0.36 + r() * 0.2).getHex(), [e * (0.95 + r() * 0.4), e, e * (0.95 + r() * 0.4)]]); } }
     const mM = folha(tex, 'moita'); mM.vertexColors = true; const k = Math.min(1, q.arvores * 2.5 / l.length); cena.add(...porSetor(moita(), l.filter(() => r() < k), mM, 200)); }
   { const l = []; for (const [x0, x1] of [[330, 470], [600, 740]]) for (let z = -900; z < -45; z += q.fino ? 1.25 : 2.5) { let a = x0, b = x1; if ((terra(a, z) > 0) === (terra(b, z) > 0)) continue; const s = terra(a, z) > 0; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if ((terra(m, z) > 0) === s) a = m; else b = m; } if (distEstrada(a, z) < 15 || PIERES.some(p => Math.hypot(p.x - a, p.z - z) < 12 || Math.hypot(p.px - a, p.pz - z) < 12)) continue; for (let i = 0; i < 2; i++) { const X = a + (s ? -1 : 1) * (i * 1.7 - 1 + r()), Z = z + r(); l.push([X, altura(X, Z) + 0.12, Z, r() * 6, [0x7d7566, 0x655f54, 0x8f8573, 0x524d45][r() * 4 | 0], 0.55 + r() * 0.6]); } } cena.add(...porSetor(pedraGeo(), l, undefined, 200)); }

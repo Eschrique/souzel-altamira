@@ -4,7 +4,7 @@ import { gancho } from './ceu.js';
 import { M, copias } from './geo.js';
 
 const conc = { c: 0x8d8b85, m: M.concreto }, teto = { c: 0x7b7973, m: M.concreto };
-const REBOCO = [0xc9bda3, 0xb7b1a4, 0xd3ccbc, 0xa9b0aa, 0xc2a48c, 0xb9a27f, 0x9aa5a8, 0xd9d2c0, 0xf0e9da, 0xe8d3bd, 0xd5e0da, 0xefe6d2, 0xe3c3ae, 0xc5d6d8], TIJOLO = [0x8c4a36, 0x7a4334, 0x9a5a40, 0x6f4a3c];
+const REBOCO = [0xc9bda3, 0xb7b1a4, 0xd3ccbc, 0xa9b0aa, 0xc2a48c, 0xb9a27f, 0x9aa5a8, 0xd9d2c0, 0xf0e9da, 0xe8d3bd, 0xd5e0da, 0xefe6d2, 0xe3c3ae, 0xc5d6d8], TIJOLO = [0x9a6a52, 0x8a5a46, 0xb58a6e, 0xc4a88c];
 const pega = (l, r) => l[Math.floor(r() * l.length)];
 
 // mureta, caixa d'água, ar-condicionado, antena
@@ -42,10 +42,10 @@ function anel(g, a, b, x, z, y, h, o, topo, baixo) {
   for (const [v, n, q] of [[h, 1, topo], [0, -1, baixo]]) { if (!q) continue; const K = g.p.length / 3, f = new T.Color(q.c); for (const [X, Z] of [[x, z], ...P]) { g.p.push(X, y + v, Z); g.n.push(0, n, 0); g.c.push(f.r, f.g, f.b); g.u.push(X, Z); g.m.push(q.m ?? 0); } for (let i = 1; i <= LADOS; i++) n > 0 ? g.i.push(K, K + i + 1, K + i) : g.i.push(K, K + i, K + i + 1); }
 }
 // torres de moradia da beira da baía: a de curvas, com peitoris claros que ondulam de andar em andar, e a de grade, com sacadas entre pilares
-function condominio(g, n, w, d, x, y, z) {
+function condominio(g, n, w, d, x, y, z, raio = 12.9) {
   const s = Math.abs(Math.sin(x * 0.37 + z * 0.71)) * 9.7 % 1, h = 3.4, alt = n * h, vi = { c: s < 0.3 ? 0x4c5a60 : 0x586a74, m: M.vidro };
   if (s < 0.55) {
-    const br = { c: s < 0.28 ? 0xd9d3c7 : 0xefebe2, m: M.reboco }, A = Math.min(w / 2, 12.9), B = d / 2 + 0.4, f = s * 20, on = (k, q) => 1 + 0.055 * Math.sin(k * 0.21 + f + q) + 0.03 * Math.sin(k * 0.47 + f * 2 + q);
+    const br = { c: s < 0.28 ? 0xd9d3c7 : 0xefebe2, m: M.reboco }, A = Math.min(w / 2, raio), B = d / 2 + 0.4, f = s * 20, on = (k, q) => 1 + 0.055 * Math.sin(k * 0.21 + f + q) + 0.03 * Math.sin(k * 0.47 + f * 2 + q);
     for (let k = 0; k <= n; k++) { const e = k > n - 4 ? 1 - (k - n + 4) * 0.045 : 1, a = A * on(k, 0) * e, b = B * on(k, 1.9) * e; if (k < n) anel(g, a - 1.5, b - 1.5, x, z, y + k * h, h, vi); anel(g, a, b, x, z, y + k * h - 0.2, k === n ? 1.5 : 1.15, br, k === n ? teto : br, br); }
     return alt;
   }
@@ -56,9 +56,15 @@ function condominio(g, n, w, d, x, y, z) {
   g.caixa(W * 0.34, alt + 4.2, D + 1.9, x, y, z, { c: br.c, m: M.fita, topo: teto }); // miolo fechado que corta a grade
   return alt;
 }
+// torre curva da beira d'água, com base larga, jardim e piscina no terraço
+export function torreBaia(g, x, z, n) {
+  const br = { c: 0xe6dfd0, m: M.reboco }, mato = { c: 0x4c6a34, m: 16 }; anel(g, 18.4, 26.4, x, z, 0, 5.4, { c: 0x4c5a60, m: M.vidro }); for (const y of [-2.6, -1.7, -0.8, 2.5, 5.2]) anel(g, 19.4, 27.4, x, z, y, 0.9, br, br, br);
+  for (const s of [-1, 1]) { g.caixa(7.5, 0.12, 4.2, x + 3, 6.1, z + s * 22.4, { c: 0x2fb3c6, m: M.liso }); g.caixa(3, 1.3, 7, x - 10 * s, 6, z + s * 18, mato); }
+  const alt = condominio(g, n, 31, 38, x, 6, z, 15.5); cobertura(g, 15, 17, x, 6.2 + alt, z, () => 0.5, 0xe9e5da); return [x - 19.4, x + 19.4, z - 27.4, z + 27.4, alt];
+}
 // torre da cidade; devolve o contorno do térreo para a colisão
 export function torre(g, x, z, r, fator, giro = 1) {
-  const w = 21 + r() * 7, d = 18 + r() * 6, est = fator > 1 && r() < 0.5 ? (r() < 0.42 ? 3 : 5) : Math.floor(r() * 6), n = 4 + Math.floor((fator > 1 ? 0.25 + 0.75 * r() : r()) * (est === 3 ? 36 : est === 5 ? 30 : est === 4 ? 18 : 12) * fator), c = est === 1 ? pega(TIJOLO, r) : pega(REBOCO, r), y = 4.7;
+  const w = 21 + r() * 7, d = 18 + r() * 6, e0 = fator > 1 && r() < 0.5 ? (r() < 0.42 ? 3 : 5) : Math.floor(r() * 6), est = e0 === 1 && fator > 1 ? 5 : e0, n = 4 + Math.floor((fator > 1 ? 0.25 + 0.75 * r() : r()) * (est === 3 ? 36 : est === 5 ? 30 : est === 4 ? 18 : 12) * fator), c = est === 1 ? pega(TIJOLO, r) : pega(REBOCO, r), y = 4.7;
   g.caixa(30.6, 0.1, 27.6, x, 0.13, z, conc);
   // térreo de lojas com marquise e pilares
   g.caixa(w + 2.4, 4.2, d + 2.4, x, 0.2, z, { c: 0x4a4d4c, m: M.vitrine, topo: teto });
