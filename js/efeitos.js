@@ -21,12 +21,21 @@ void main(){float z=texture2D(tP,vUv).r;vec3 p=pv(vUv);float j=fract(52.9829189*
  gl_FragColor=vec4(ao,vl,-p.z,1.);}`;
 const BORRA = `varying vec2 vUv;uniform sampler2D tA;uniform vec2 uPx;void main(){vec4 c=texture2D(tA,vUv);vec2 s=c.rg;float w=1.;
  for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){if(x==0&&y==0)continue;vec4 a=texture2D(tA,vUv+vec2(x,y)*uPx);float k=exp(-abs(a.b-c.b)/(c.b*.02+.1));s+=a.rg*k;w+=k;}gl_FragColor=vec4(s/w,c.b,1.);}`;
-const JUNTA = `varying vec2 vUv;uniform sampler2D tC,tA;${POS}uniform mat4 uCW,uAnt;uniform vec3 uCorV;uniform float uMov;
-void main(){vec3 c;vec2 a=texture2D(tA,vUv).rg;float z=texture2D(tP,vUv).r;
+const JUNTA = `varying vec2 vUv;uniform sampler2D tC,tA;${POS}uniform mat4 uCW,uAnt;uniform vec3 uCorV,uSol,uLuzSol;uniform float uMov,uSub,uAg,uT;uniform sampler2D uRuido,uLut;
+float caustica(vec2 p,float l){float a=textureLod(uRuido,p*.085+vec2(uT*.011,uT*.007),l).g,b=textureLod(uRuido,p*.10-vec2(uT*.009,-uT*.012),l).b;return pow(1.-abs(a-b),16.);}
+// embaixo d'água: a distância come o vermelho primeiro, a luz dança no fundo e desce em feixes
+vec3 submerso(vec3 c,vec3 w,float z){vec3 o=uCW[3].xyz,d=w-o;float L=length(d);d/=L;if(z>=1.)L=400.;vec3 s=vec3(uSol.x,max(uSol.y,.25),uSol.z);float dia=smoothstep(.0,.2,uSol.y),pro=max(uAg-w.y,0.);
+ vec3 amb=texture2D(uLut,vec2(.5,.7)).rgb,luz=uLuzSol*dia*.30+amb*.9+vec3(.004,.008,.012);
+ if(z<1.&&pro>.1){vec3 n=normalize(cross(dFdx(w),dFdy(w)));c*=exp(-pro*vec3(.10,.03,.026))*(1.+dia*2.4*caustica(w.xz+s.xz/s.y*pro,1.5+L*.06)*smoothstep(.12,.05,(length(dFdx(w))+length(dFdy(w)))/L)*abs(n.y)*exp(-pro*.07)*smoothstep(.1,.8,pro));}
+ vec3 agua=mix(vec3(.006,.060,.095),vec3(.055,.34,.36),smoothstep(-.75,.95,d.y))*exp(-max(uAg-o.y,0.)*vec3(.09,.035,.025));
+ c=c*exp(-L*vec3(.075,.034,.030))+agua*luz*(1.-exp(-L*.058));
+ float r=0.,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));for(int i=0;i<12;i++){float x=(float(i)+j)*1.5;if(x>L)break;vec3 m=o+d*x;float p=max(uAg-m.y,0.);if(m.y>uAg)break;r+=pow(texture2D(uRuido,(m.xz+s.xz/s.y*p)*.055+uT*.0045).g,5.)*exp(-x*.10-p*.10);}
+ return c+vec3(.35,.85,.78)*luz*r*dia*.20*(.35+.65*pow(max(dot(d,normalize(s)),0.),2.));}
+void main(){vec3 c;vec2 vUv=vUv;if(uSub>.5)vUv+=vec2(sin(vUv.y*17.+uT*1.3),cos(vUv.x*15.+uT*1.1))*.0016;vec2 a=texture2D(tA,vUv).rg;float z=texture2D(tP,vUv).r;
  // para onde este ponto estava no quadro anterior: é o rastro do desfoque
  vec3 pp=pv(vUv);vec4 w=uCW*vec4(pp,1.),q=uAnt*w;vec2 v=(vUv-(q.xy/q.w*.5+.5))*uMov*smoothstep(9.,18.,-pp.z);float l=length(v);v*=min(1.,.035/max(l,1e-5));
  if(l>.0008){c=vec3(0.);float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));for(int i=0;i<9;i++)c+=min(texture2D(tC,vUv+v*((float(i)+j)/9.-.5)).rgb,vec3(30.));c/=9.;}else c=min(texture2D(tC,vUv).rgb,vec3(30.));
- c*=mix(vec3(a.r),vec3(1.),vec3(.10,.07,.06)*a.r);gl_FragColor=vec4(c+uCorV*a.g,1.);}`;
+ c*=mix(vec3(a.r),vec3(1.),vec3(.10,.07,.06)*a.r);if(uSub>.5)c=submerso(c,w.xyz,z);gl_FragColor=vec4(c+uCorV*a.g,1.);}`;
 // ACES ajustado, depois a correção de cor: sombras frias, luzes quentes, contraste e saturação conforme a hora
 const FINAL = `varying vec2 vUv;uniform sampler2D tC;uniform float uExp,uNoite,uDour,uT;
 vec3 aces(vec3 c){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);c=a*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.432951)+.238081);return clamp(b*c,0.,1.);}
@@ -44,7 +53,7 @@ export class Efeitos {
     this.ip = v(new T.Matrix4()); this.cw = v(new T.Matrix4());
     this.mAO = S(AO(q), { ...U, tP: v(p), uIP: this.ip, uCW: this.cw, uMS: v(new T.Matrix4()), tS: v(null), uTam: v(new T.Vector2()), uEsc: v(1), uQuadro: v(0) });
     this.mBo = S(BORRA, { tA: v(this.a.texture), uPx: v(new T.Vector2()) });
-    this.mJu = S(JUNTA, { tC: v(this.cena.texture), tA: v(this.b.texture), tP: v(p), uIP: this.ip, uCW: this.cw, uAnt: v(new T.Matrix4()), uCorV: v(new T.Color()), uMov: v(1) });
+    this.mJu = S(JUNTA, { ...U, uSub: v(0), uAg: v(0), tC: v(this.cena.texture), tA: v(this.b.texture), tP: v(p), uIP: this.ip, uCW: this.cw, uAnt: v(new T.Matrix4()), uCorV: v(new T.Color()), uMov: v(1) });
     this.mFi = S(FINAL, { tC: v(this.junto.texture), uExp: v(1), uNoite: U.uNoite, uDour: v(0), uT: v(0) });
     this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.22, 0.6, 1.6);
     this.tela = new T.Mesh(new T.PlaneGeometry(2, 2)); this.tela.frustumCulled = false; this.s = new T.Scene(); this.s.add(this.tela); this.o = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -65,7 +74,7 @@ export class Efeitos {
     const vp = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), j = this.mJu.uniforms;
     if (this.novo) { this.ant.copy(vp); this.novo = false; }
     j.uAnt.value.copy(this.ant); this.ant.copy(vp); j.uMov.value = this.q.movimento ? Math.min(1.2, 0.5 / 60 / Math.max(dt, 1 / 240) * 1.6) : 0;
-    j.uCorV.value.copy(U.uLuzSol.value).multiplyScalar(ceu.mist);
+    j.uCorV.value.copy(U.uLuzSol.value).multiplyScalar(this.sub === undefined ? ceu.mist : 0); j.uSub.value = this.sub === undefined ? 0 : 1; j.uAg.value = this.sub ?? 0;
     this.passe(this.mJu, this.junto);
     if (this.q.bloom) this.bloom.render(R, null, this.junto, dt, false);
     const f = this.mFi.uniforms; f.uExp.value = ceu.exp; f.uDour.value = Math.max(0, 1 - Math.abs(U.uSol.value.y - 0.12) / 0.3) * (1 - U.uNoite.value); f.uT.value = (f.uT.value + 1) % 60;

@@ -7,6 +7,8 @@ import { Atlas } from './atlas.js';
 import { Ceu, U, sombraSuave } from './ceu.js';
 import { Agua } from './agua.js';
 import { Jets } from './jet.js';
+import { Fundo } from './fundo.js';
+import { onda } from './mar.js';
 import { Efeitos } from './efeitos.js';
 import { monta } from './cidade.js';
 import { Predios } from './predios.js';
@@ -47,7 +49,7 @@ async function inicia() {
   const salvo = le(guarda.le(CHAVE)), antigo = salvo || guarda.le('imperio-herdado') ? 0 : herda(guarda.le('imperio-v1')), jogo = new Jogo(salvo);
   if (antigo) { jogo.e.caixa += antigo; guarda.poe('imperio-herdado', '1'); jogo.avisa(`A cidade é outra. Seu jogo anterior virou ${reais(antigo)} em caixa`, 'bom'); }
   await progresso(0.8, 'Chamando os moradores');
-  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos, barcos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q), jets = new Jets(cena, jet);
+  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos, barcos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q), jets = new Jets(cena, jet), fundo = new Fundo(cena, q);
   agua.esconde.push(...rua.povo.malhas, veic.farol, ...veic.tipos, ...veic.medios, ...veic.longe, cidade.pocas, predios.marca);
   predios.atualiza(jogo);
 
@@ -93,7 +95,7 @@ async function inicia() {
 
   const atlas = new Atlas(jogo, rua, { ficha: id => ui.abre(null, id), aba: a => ui.abre(a), aerea: () => verMapa(true) });
   const dorme = i => { $('sono').hidden = false; ui.abre(null); setTimeout(() => { jogo.dorme(i); ef.novo = true; predios.atualiza(jogo); ui.pinta(true); salva(); setTimeout(() => $('sono').hidden = true, 300); }, 350); };
-  const age = () => { const a = !mapa && rua.acao(); if (!a) return; const [, t, v] = a; if (t === 'carro') { rua.entra(); ui.abre(null); } else if (t === 'sai') rua.sai(); else if (t === 'jet') { rua.sobe(); ui.abre(null); } else if (t === 'desce') rua.desce(); else if (t === 'aluga') { const r = jogo.e.jet?.meu ? null : jogo.alugaJet(); if (r) ui.aviso(r, 'ruim'); else { rua.sobe(true); ui.abre(null); } } else if (t === 'dorme') dorme(v); else if (t === 'aba') ui.abre(ui.aba === v ? null : v); else ui.abre(null, ui.lote === v ? null : v); };
+  const age = () => { const a = !mapa && rua.acao(); if (!a) return; const [, t, v] = a; if (t === 'carro') { rua.entra(); ui.abre(null); } else if (t === 'sai') rua.sai(); else if (t === 'jet') { rua.sobe(); ui.abre(null); } else if (t === 'desce') rua.desce(); else if (t === 'aluga') { const r = jogo.e.jet?.meu ? null : jogo.alugaJet(); if (r) ui.aviso(r, 'ruim'); else { rua.sobe(true); ui.abre(null); } } else if (t === 'mergulha') rua.mergulha(); else if (t === 'emerge') { rua.sub = false; } else if (t === 'dorme') dorme(v); else if (t === 'aba') ui.abre(ui.aba === v ? null : v); else ui.abre(null, ui.lote === v ? null : v); };
   $('acao').onclick = age; $('mapa').onclick = () => mapa ? verMapa(false) : atlas.abre();
 
   // toque e mouse
@@ -115,11 +117,11 @@ async function inicia() {
   tela.addEventListener('pointerup', solta); tela.addEventListener('pointercancel', solta);
   tela.addEventListener('wheel', e => { e.preventDefault(); (mapa ? A : rua.cam).d *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0014); }, { passive: false });
   const tec = new Set(), livre = e => !/SELECT|INPUT/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey;
-  addEventListener('keydown', e => { if (!livre(e)) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); ui.velocidade(ui.vel ? 0 : 1); } else if (e.code === 'Escape') atlas.aberto ? atlas.fecha() : ui.abre(null); else if (e.code === 'KeyM' && !e.repeat) mapa ? verMapa(false) : atlas.aberto ? atlas.fecha() : atlas.abre(); else if (atlas.aberto) return; else if ((e.code === 'KeyE' || e.code === 'KeyF') && !mapa) { if (!e.repeat) age(); } else tec.add(e.code); });
+  addEventListener('keydown', e => { if (!livre(e)) return; if (e.code === 'Space' && !mapa && rua.nado > 0.5) { e.preventDefault(); tec.add('Space'); } else if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); ui.velocidade(ui.vel ? 0 : 1); } else if (e.code === 'Escape') atlas.aberto ? atlas.fecha() : ui.abre(null); else if (e.code === 'KeyM' && !e.repeat) mapa ? verMapa(false) : atlas.aberto ? atlas.fecha() : atlas.abre(); else if (atlas.aberto) return; else if ((e.code === 'KeyE' || e.code === 'KeyF') && !mapa) { if (!e.repeat) age(); } else tec.add(e.code); });
   addEventListener('keyup', e => tec.delete(e.code)); addEventListener('blur', () => tec.clear());
   const teclado = dt => {
     const e = (a, b) => (tec.has(a) || tec.has(b) ? 1 : 0);
-    if (!mapa) { rua.passo(dt, e('KeyD', 'ArrowRight') - e('KeyA', 'ArrowLeft') + manche.x, e('KeyW', 'ArrowUp') - e('KeyS', 'ArrowDown') - manche.y, tec.has('ShiftLeft') || tec.has('ShiftRight') || Math.hypot(manche.x, manche.y) > 0.97, tec.has('KeyC')); const f = rua.dirige || rua.pilota ? Math.min(9, Math.abs(rua.vel) * 0.3) : Math.max(0, rua.amp - 3) * 2.2; if (Math.abs(f - abre) > 0.05) { abre += (f - abre) * Math.min(1, dt * 4); lente(); } return; }
+    if (!mapa) { rua.passo(dt, e('KeyD', 'ArrowRight') - e('KeyA', 'ArrowLeft') + manche.x, e('KeyW', 'ArrowUp') - e('KeyS', 'ArrowDown') - manche.y, tec.has('ShiftLeft') || tec.has('ShiftRight') || Math.hypot(manche.x, manche.y) > 0.97, tec.has('KeyC'), tec.has('Space') - tec.has('KeyC')); const f = rua.dirige || rua.pilota ? Math.min(9, Math.abs(rua.vel) * 0.3) : Math.max(0, rua.amp - 3) * 2.2; if (Math.abs(f - abre) > 0.05) { abre += (f - abre) * Math.min(1, dt * 4); lente(); } return; }
     const v = C.d * dt * 0.8, x = e('KeyD', 'ArrowRight') - e('KeyA', 'ArrowLeft'), y = e('KeyS', 'ArrowDown') - e('KeyW', 'ArrowUp'), s = Math.sin(C.g), c = Math.cos(C.g);
     A.x += (x * c + y * s) * v; A.z += (-x * s + y * c) * v; A.g += (e('KeyE') - e('KeyQ')) * dt * 1.4; A.i += (e('KeyR') - e('KeyF')) * dt * 0.8;
   };
@@ -127,19 +129,20 @@ async function inicia() {
   // laço
   let t = 0, tUI = 0, tSalva = 0, ant = 0, lento = 0, media = 1 / 60, horaFixa = par.has('hora') ? +par.get('hora') : null;
   const proj = new T.Vector3();
+  let molha = true; // o primeiro quadro é embaixo d'água, atrás da tela de carga: prepara os materiais do mergulho
   const desenha = dt => {
     t += dt; U.uT.value = t; poeCam(dt);
-    ceu.hora(horaFixa ?? jogo.hora); const r = mapa ? Math.min(520, Math.max(70, C.d * 0.95)) : 62; ceu.segue(foco, Math.pow(1.25, Math.ceil(Math.log(r) / Math.log(1.25))));
+    ceu.hora(horaFixa ?? jogo.hora); const r = mapa ? Math.min(520, Math.max(70, C.d * 0.95)) : 62; const { x: cX, y: cY, z: cZ } = cam.position, ag = !mapa && cY < 1.5 && terra(cX, cZ) < 2 ? onda(cX, cZ, t) : -99, sub = molha || cY < ag; ef.sub = sub ? ag : undefined; agua.teto.visible = sub; agua.m.visible = !sub; agua.u.uAqui.value.set(cX, cZ); fundo.atualiza(sub, cam, t, rua.p); ceu.segue(foco, Math.pow(1.25, Math.ceil(Math.log(r) / Math.log(1.25))));
     cidade.atualiza(cam, t); jets.atualiza(jogo.e.jet?.x !== undefined && jogo.e.jet, t, cam); for (const g of rua.gotas.splice(0)) agua.respinga(...g); agua.mexe(R, dt, mapa ? foco : rua.p, rua.corpos()); predios.perto(cam); ceu.nuvens(false); veic.meuCarro(jogo.e.carro); veic.atualiza(jogo, t, dt * Math.max(ui.vel, ui.vel ? 1 : 0), mapa ? foco : rua.p, mapa ? Math.max(260, C.d * 1.5) : 420, rua.dirige ? jogo.e.carro : null, cam); R.info.reset();
     R.shadowMap.needsUpdate = true; R.shadowMap.autoUpdate = true;
-    if (mapa || terra(rua.p.x, rua.p.z) < 190) agua.reflete(R, cena, cam); else agua.u.uAqui.value.set(cam.position.x, cam.position.z); ef.pinta(cena, cam, ceu, dt);
+    if (mapa || terra(rua.p.x, rua.p.z) < 190) agua.reflete(R, cena, cam); ef.pinta(cena, cam, ceu, dt);
     ui.etiquetas((l, y = 17) => { proj.set(l.x, y, l.z).project(cam); return mapa && proj.z < 1 && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1 && C.d < 520 ? [(proj.x + 1) / 2 * innerWidth, (1 - proj.y) / 2 * innerHeight] : null; });
   };
   const quadro = ms => {
     requestAnimationFrame(quadro); const bruto = (ms - ant) / 1000; ant = ms; if (document.hidden || bruto <= 0) return; const dt = Math.min(0.1, bruto);
     teclado(dt); rua.gente(ui.vel ? dt : 0, mapa ? foco : rua.p, cam, true); if (ui.vel) jogo.tick(dt * ui.vel); desenha(dt);
     if ((tUI += dt) > 0.25) { tUI = 0; predios.atualiza(jogo); ui.pinta(); const a = !mapa && rua.acao(), b = $('acao'); b.hidden = !a; if (a && b.lastElementChild.textContent !== a[0]) b.lastElementChild.textContent = a[0]; }
-    atlas.radar(!mapa, dt);
+    atlas.radar(!mapa, dt); { const f = $('folego'), v = !mapa && !rua.dirige && !rua.pilota && rua.ar < 0.995; if (f.hidden === v) f.hidden = !v; if (v) { f.lastElementChild.firstElementChild.style.transform = `scaleX(${rua.ar.toFixed(3)})`; f.classList.toggle('baixo', rua.ar < 0.25); } }
     if ((tSalva += dt) > 10) { tSalva = 0; salva(); }
     // mantém a fluidez baixando a resolução quando o aparelho não acompanha
     media += (dt - media) * 0.04; if (!par.has('fixo') && t > 4 && media > 1 / 32 && (lento += dt) > 2.5 && escala > 0.6) { escala = Math.max(0.6, escala * 0.84); tamanho(); lento = 0; media = 1 / 45; } else if (media < 1 / 40) lento = 0;
@@ -148,9 +151,9 @@ async function inicia() {
   tela.addEventListener('webglcontextlost', e => { e.preventDefault(); salva(); location.reload(); });
 
   await progresso(0.88, 'Acendendo o céu');
-  ceu.hora(horaFixa ?? jogo.hora); ceu.nuvens(true); ceu.hEnv = null; Object.assign(C, A); desenha(0.016); ceu.hEnv = null;
+  ceu.hora(horaFixa ?? jogo.hora); ceu.nuvens(true); ceu.hEnv = null; Object.assign(C, A); desenha(0.016); molha = false; desenha(0.016); ceu.hEnv = null;
   await progresso(1); $('hud').hidden = false; ui.pinta(true); $('carga').style.opacity = 0; setTimeout(() => $('carga').remove(), 500);
-  if (par.has('teste')) window.J = { agua, U, jogo, rua, cena, cidade, veic, ef, atlas, verMapa, age, passa: (n, x = 0, z = 0, k) => { for (let i = 0; i < n; i++) { rua.passo(0.033, x, z, k); rua.gente(0.033, rua.p, cam, true); } }, A, C, R, ceu, ui, predios, desenha, cam, hora: h => { horaFixa = h; ceu.hora(h); ceu.nuvens(true); ceu.hEnv = null; ceu.hora(h); }, pronto: true };
+  if (par.has('teste')) window.J = { U, jogo, rua, cena, cidade, veic, ef, atlas, verMapa, age, fundo, agua, passa: (n, x = 0, z = 0, k, v) => { for (let i = 0; i < n; i++) { rua.passo(0.033, x, z, k, false, v); rua.gente(0.033, rua.p, cam, true); } }, A, C, R, ceu, ui, predios, desenha, cam, hora: h => { horaFixa = h; ceu.hora(h); ceu.nuvens(true); ceu.hEnv = null; ceu.hora(h); }, pronto: true };
   if (!par.has('parado')) requestAnimationFrame(ms => { ant = ms; requestAnimationFrame(quadro); });
 }
 inicia().catch(e => { console.error(e); $('cargaT').textContent = 'Não foi possível abrir o jogo. Verifique a conexão e se o navegador tem WebGL 2 ligado, depois recarregue a página.'; });

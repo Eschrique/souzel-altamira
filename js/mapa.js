@@ -20,7 +20,7 @@ export function terra(x, z) {
   let d = Math.min(424 + onda(z, 1) * 0.8 - x + suave(-950, -1500, z) * 160, sul - z, x + 1480 + onda(z, 4) * 5);
   if (x < -790) d = Math.min(d, (fbm(x * 0.0085 + 3, z * 0.0085) - 0.44) * 300 + Math.max(0, x + 860) * 1.2 + suave(-780, -1000, z) * 260 + Math.max(0, 60 - distEstrada(x, z)) * 1.5); // lagoas
   const qx = Math.max(0, Math.abs(x - 900) - 45), qz = Math.max(0, Math.abs(z + 470) - 380); d = Math.max(d, 230 - Math.hypot(qx, qz) + onda(z * 1.3 + x * 0.4, 5) * 0.45); // a ilha da praia
-  for (const [a, b, u, v] of ILHAS) if (Math.abs(x - a) < 300 && Math.abs(z - b) < 300) { const k = Math.hypot((x - a) / u, (z - b) / v); d = Math.max(d, (1 - k) * Math.min(u, v) + onda((x - z) * 2.2, a) * 0.25); }
+  for (const [a, b, u, v] of ILHAS) if (Math.abs(x - a) < 480 && Math.abs(z - b) < 480) { const k = Math.hypot((x - a) / u, (z - b) / v); d = Math.max(d, (1 - k) * Math.min(u, v) + onda((x - z) * 2.2, a) * 0.25); }
   return d;
 }
 
@@ -32,10 +32,10 @@ function estrada(x, z) {
 export const distEstrada = (x, z) => estrada(x, z)[0];
 // altura da pista das pontes; zero no resto da cidade
 export const pista = (x, z) => { const [d, y] = estrada(x, z); return d < 13.6 ? y : 0; };
-// cada vão sobre a água sobe em arco, para os barcos passarem embaixo; a subida começa 40 m antes, em terra
+// cada vão sobre a água sobe numa rampa de 56 m, que começa em terra, e segue alto até a outra margem: dá para passar embaixo em qualquer ponto
 for (const e of ESTRADAS) {
   const n = e.fina.length, agua = e.fina.map(([x, z]) => terra(x, z) < -2), mol = agua.map((_, i) => i > 1 && i < n - 2 && agua.slice(Math.max(0, i - 5), i + 6).some(Boolean)), y = new Array(n).fill(0);
-  for (let i = 0; i < n; i++) if (mol[i]) { let j = i; while (j < n && mol[j]) j++; const L = (j - i + 1) * 8, H = Math.min(4.8, L * 0.032); for (let k = i; k < j; k++) y[k] = H * Math.sin(Math.PI * (k - i + 1) / (j - i + 1)) ** 2; i = j; } e.y = y;
+  for (let i = 0; i < n; i++) if (mol[i]) { let j = i; while (j < n && mol[j]) j++; for (let k = i; k < j; k++) y[k] = 4.6 * suave(0, 7, Math.min(k - i + 1, j - k)); i = j; } e.y = y;
 }
 // colunas das pontes: [x, z]
 export const PILARES = ESTRADAS.flatMap(({ fina: p }) => p.flatMap(([x, z], i) => { if (i % 3 || !i || i === p.length - 1 || terra(x, z) > 4) return []; const [a, b] = p[i - 1], [c, d] = p[i + 1], L = Math.hypot(c - a, d - b); return [-8, 8].map(s => [x - (d - b) / L * s, z + (c - a) / L * s]); }));
@@ -50,7 +50,7 @@ const noCais = (x, z) => x > CAIS[0] && x < CAIS[1] && z > -45;
 
 export function altura(x, z) {
   if (noCais(x, z)) return z > 0 ? -9 : 0;
-  const t = terra(x, z); if (t < 0) return Math.max(-9, NIVEL + t * 0.09);
+  const t = terra(x, z); if (t < 0) return Math.max(-26, NIVEL + t * 0.09 - Math.max(0, -60 - t) * 0.06 + Math.sin(x * 0.11) * Math.cos(z * 0.09) * suave(-12, -50, t) * 0.5);
   const larg = 24 + 52 * suave(1010, 1080, x) * suave(20, -60, z), base = Math.min(0, NIVEL * (1 - t / larg)), D = MZ - 12 - z;
   if (D <= 0) return base;
   // a serra ao norte, com um corte para a estrada do túnel

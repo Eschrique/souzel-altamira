@@ -5,20 +5,21 @@ import { EMPRESAS } from './bolsa.js';
 import { OBRAS } from './economia.js';
 
 const $ = id => document.getElementById(id), hex = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c, TAU = Math.PI * 2;
-const X0 = -1560, Z0 = -1620, LARG = 2900, ALT = 2480, CEL = 5, TOM = 2; // região desenhada, em metros
+const X0 = -1560, Z0 = -1620, LARG = 2900, ALT = 2480; // região por onde o mapa anda, em metros
+const FORA = [-2700, -2900, 5200, 5000]; // o que se vê em volta dela, desenhado mais grosso: nenhum zoom passa daqui
 const mis = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
-// fundo com relevo sombreado: a margem é calculada fina, o resto numa grade de 5 m
-function pintaFundo() {
+// fundo com relevo sombreado: margem e altura numa grade de CEL metros, um ponto de cor a cada TOM metros
+function pintaFundo(X0, Z0, LARG, ALT, CEL, TOM) {
   const nx = LARG / CEL + 1, nz = ALT / CEL + 1, T = new Float32Array(nx * nz), A = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = X0 + i * CEL, z = Z0 + j * CEL, k = j * nx + i; T[k] = terra(x, z); A[k] = T[k] > 0 && z < -940 ? altura(x, z) : 0; }
   const W = LARG / TOM, H = ALT / TOM, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const u = Math.min(nx - 1.001, x * TOM / CEL), v = Math.min(nz - 1.001, y * TOM / CEL), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * nx + i, l = F => (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + nx] * (1 - a) + F[k + nx + 1] * a) * b;
-    const t = l(T), h = l(A), gr = fbm(x * 0.11, y * 0.11), wx = X0 + x * TOM, wz = Z0 + y * TOM; let p;
-    if (t < 0) { const f = suave(0, -150, t), q = Math.floor(f * 5) / 5 * 0.6 + f * 0.4; p = mis(mis([142, 208, 212], [52, 116, 152], q), mis([126, 150, 132], [84, 112, 104], f), suave(-740, -840, wx) * suave(-1440, -1400, wx) * suave(10, -70, wz)); } // raso mais claro
+    const t = l(T), h = l(A), wx = X0 + x * TOM, wz = Z0 + y * TOM, gr = fbm(wx * 0.055 + 86, wz * 0.055 + 89); let p;
+    if (t < 0) { const f = suave(0, -150, t), q = Math.floor(f * 5) / 5 * 0.6 + f * 0.4; p = mis(mis([142, 208, 212], [52, 116, 152], q), mis([126, 150, 132], [84, 112, 104], f), suave(-740, -840, wx) * suave(-1900, -1300, wx) * suave(60, -160, wz)); } // raso mais claro
     else {
-      const praia = wx > 1040 && wz < 30 ? 80 : 9, so = (A[k + 1] - A[k]) * 0.9 + (A[k + nx] - A[k]) * 0.9; p = mis([200, 209, 180], [172, 190, 148], suave(-770, -900, wx) * suave(-1010, -880, wz));
+      const praia = wx > 1040 && wz < 30 ? 80 : 9, so = (A[k + 1] - A[k] + A[k + nx] - A[k]) * 4.5 / CEL; p = mis([200, 209, 180], [172, 190, 148], suave(-770, -900, wx) * suave(-1010, -880, wz));
       p = mis([233, 218, 178], p, suave(praia * 0.8, praia * 1.1, t)); { const m = suave(0.5, 0.62, gr) * suave(praia, praia + 22, t); p = mis(p, [139, 168, 118], m * 0.7); } if (h > 2) p = mis(p, [142, 163, 124], suave(2, 90, h)).map(v => v - Math.max(-34, Math.min(34, so * 3)));
     }
     const o = (y * W + x) * 4; d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = 255;
@@ -43,8 +44,9 @@ export class Atlas {
     c.onwheel = e => { e.preventDefault(); this.zoom(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0018), e.clientX, e.clientY); this.pinta(); };
     addEventListener('resize', () => this.aberto && this.pinta());
   }
-  zoom(k, x, y) { const v = this.v, a = v.e, dx = x - innerWidth / 2, dy = y - innerHeight / 2; v.e = Math.min(5, Math.max(0.2, a * k)); v.x += dx / a - dx / v.e; v.z += dy / a - dy / v.e; }
-  abre() { this.aberto = true; $('atlas').hidden = false; document.body.classList.add('com-atlas'); const { x, z } = this.rua.p; Object.assign(this.v, { x, z, e: Math.min(innerWidth, innerHeight) / 900 }); this.ficha(); this.pinta(); this.c.focus({ preventScroll: true }); }
+  menor() { return Math.max(0.2, innerWidth / 4600, innerHeight / 4400); }
+  zoom(k, x, y) { const v = this.v, a = v.e, dx = x - innerWidth / 2, dy = y - innerHeight / 2; v.e = Math.min(5, Math.max(this.menor(), a * k)); v.x += dx / a - dx / v.e; v.z += dy / a - dy / v.e; }
+  abre() { this.aberto = true; $('atlas').hidden = false; document.body.classList.add('com-atlas'); const { x, z } = this.rua.p; Object.assign(this.v, { x, z, e: Math.max(this.menor(), Math.min(innerWidth, innerHeight) / 1150) }); this.ficha(); this.pinta(); this.c.focus({ preventScroll: true }); }
   fecha() { this.aberto = false; $('atlas').hidden = true; document.body.classList.remove('com-atlas'); }
   lugares() {
     const { jogo: j, rua } = this, l = [...CASAS.map((c, i) => [j.casas.includes(i) ? 'casa' : 'venda', ...c.porta, j.casas.includes(i) ? c.nome : `${c.nome}, à venda`]), ...PIERES.map(p => ['jet', p.px, p.pz, `Jet ski: ${p.nome}`]), ['bolsa', CENTRO.x, CENTRO.z + 24, 'Bolsa e corretora'], ['atacado', FORNECEDOR.x, FORNECEDOR.z, 'Distribuidor'], ['porto', BERCOS[1], -20, 'Porto'], ['farol', FAROL[0], FAROL[1] - 24, 'Farol']];
@@ -74,8 +76,8 @@ export class Atlas {
   }
   // desenha em g, com o centro da tela em v, e escala em pixels por metro
   desenha(g, W, H, v, giro, perto, dpr) {
-    this.fundo ??= pintaFundo(); const j = this.jogo, p = this.rua.p, { ave, ruas, est, qua, ver, pre } = this.vias(), E = v.e * dpr, s = 1 / v.e, base = () => { g.setTransform(1, 0, 0, 1, W / 2, H / 2); g.rotate(giro); g.scale(E, E); g.translate(-v.x, -v.z); };
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#347498'; g.fillRect(0, 0, W, H); base(); g.imageSmoothingEnabled = true; g.drawImage(this.fundo, X0, Z0, LARG, ALT); g.lineJoin = g.lineCap = 'round';
+    this.fundo ??= [pintaFundo(...FORA, 20, 8), pintaFundo(X0, Z0, LARG, ALT, 5, 2)]; const j = this.jogo, p = this.rua.p, { ave, ruas, est, qua, ver, pre } = this.vias(), E = v.e * dpr, s = 1 / v.e, base = () => { g.setTransform(1, 0, 0, 1, W / 2, H / 2); g.rotate(giro); g.scale(E, E); g.translate(-v.x, -v.z); };
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#347498'; g.fillRect(0, 0, W, H); base(); g.imageSmoothingEnabled = true; if (!perto) g.drawImage(this.fundo[0], ...FORA); g.drawImage(this.fundo[1], X0, Z0, LARG, ALT); g.lineJoin = g.lineCap = 'round';
     g.fillStyle = '#c9c6bc'; g.fillRect(-786, -41, 1172, 41); g.fillStyle = '#e2dfd6'; g.fill(qua); g.fillStyle = '#a9c48d'; g.fill(ver); if (v.e > 0.3) { g.save(); g.translate(3.5, 4); g.fillStyle = 'rgba(70,66,54,.28)'; g.fill(pre); g.restore(); g.fillStyle = '#d3cdbd'; g.fill(pre); g.lineWidth = 0.8; g.strokeStyle = '#b3ac9a'; g.stroke(pre); }
     const via = (q, l, c) => { g.lineWidth = l; g.strokeStyle = c; g.stroke(q); }, min = perto ? 0 : 2.2 * s; via(est, Math.max(24, min * 2), '#8f8a7c'); via(ruas, Math.max(12, min), '#fbfaf6'); via(ave, Math.max(18, min * 1.5), '#fbfaf6'); via(est, Math.max(18, min * 1.5), '#f6dd96');
     if (v.e > 0.4) for (const l of LOTES) { const d = j.bolsa.donoDe(l.id), q = j.e.lotes[l.id]; g.fillStyle = q ? '#9c331b' : d ? hex(EMPRESAS[d].cor) : '#ffffff'; g.fillRect(l.x - 13, l.z - 10.5, 26, 21); if (!q && !d) { g.strokeStyle = '#8a877d'; g.lineWidth = 1.4; g.strokeRect(l.x - 12.3, l.z - 9.8, 24.6, 19.6); } }
@@ -83,14 +85,19 @@ export class Atlas {
     // daqui em diante, tamanho fixo na tela e sempre de pé
     const na = (x, z) => { const a = (x - v.x) * E, b = (z - v.z) * E, c = Math.cos(giro), n = Math.sin(giro); return [W / 2 + a * c - b * n, H / 2 + a * n + b * c]; }, borda = (q, m) => { if (!perto) return q; const dx = q[0] - W / 2, dy = q[1] - H / 2, k = Math.max(Math.abs(dx) / (W / 2 - m), Math.abs(dy) / (H / 2 - m)); return k > 1 ? [W / 2 + dx / k, H / 2 + dy / k] : q; };
     const texto = (t, x, y, tam, cor) => { g.font = `600 ${tam * dpr}px Sofia`; g.textAlign = 'center'; g.lineWidth = 3.5 * dpr; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeText(t, x, y); g.fillStyle = cor; g.fillText(t, x, y); }; g.setTransform(1, 0, 0, 1, 0, 0);
-    if (!perto) { for (const [n, x, z] of BAIRROS) if (v.e < 1.6) texto(n, ...na(x, z), v.e > 0.35 ? 17 : 14, '#3a3e39'); if (v.e >= 1.6) for (const l of LOTES) { const [x, y] = na(l.x, l.z); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue; const d = j.bolsa.donoDe(l.id), n = d ? this.rua.predios.v[l.id]?.f?.nome : j.e.lotes[l.id] ? '' : 'Aluga-se'; if (n) texto(n, x, y + 4 * dpr, 12, '#1a1c1b'); } }
-    const pino = (k, x, z, cor, longe) => { const q = na(x, z), [a, b] = longe ? borda(q, 24) : q; if (a < 0 || b < 0 || a > W || b > H) return; g.setTransform(dpr, 0, 0, dpr, a, b); g.beginPath(); g.arc(0, 0, 12, 0, TAU); g.fillStyle = cor; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 1.5; if (k) g.stroke(p2(k)); g.setTransform(1, 0, 0, 1, 0, 0); };
-    for (const [k, x, z] of this.lugares()) pino(k, x, z, k === 'loja' ? '#9c331b' : k === 'carro' ? '#1f5fae' : k === 'jet' ? '#17707c' : k === 'venda' ? '#6a6455' : '#1a1c1b', k === 'casa' || k === 'carro');
+    // onde os marcadores se encostam, o mais importante fica com o símbolo e os outros viram pontos
+    const COR = { loja: '#9c331b', carro: '#1f5fae', jet: '#17707c', venda: '#6a6455' }, ORDEM = ['casa', 'carro', 'loja', 'bolsa', 'atacado', 'porto', 'farol', 'jet', 'venda'], pinos = [];
+    for (const [k, x, z] of this.lugares().sort((a, b) => ORDEM.indexOf(a[0]) - ORDEM.indexOf(b[0]))) {
+      const q = na(x, z), [a, b] = k === 'casa' || k === 'carro' ? borda(q, 24) : q; if (a < 0 || b < 0 || a > W || b > H) continue; const perdido = d => pinos.some(p => Math.hypot(p[1] - a, p[2] - b) < (p[4] ? d : 10) * dpr);
+      if (!perdido(15)) pinos.push([k, a, b, COR[k] || '#1a1c1b', !(perdido(28) || v.e < 0.75 && (k === 'jet' || k === 'venda'))]);
+    }
+    if (!perto) { for (const [n, x, z] of BAIRROS) if (v.e < 1.6) { const [a, b] = na(x, z), t = v.e > 0.35 ? 17 : 14, l = n.length * t * 0.28 + 15, livre = y => !pinos.some(q => Math.abs(q[1] - a) < l * dpr && Math.abs(q[2] - y + 5 * dpr) < (q[4] ? 21 : 12) * dpr); texto(n, a, [0, -16, 20, -26, 32, -44, 50].map(d => b + d * dpr).find(livre) ?? b, t, '#3a3e39'); } if (v.e >= 1.6) for (const l of LOTES) { const [x, y] = na(l.x, l.z); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue; const d = j.bolsa.donoDe(l.id), n = d ? this.rua.predios.v[l.id]?.f?.nome : j.e.lotes[l.id] ? '' : 'Aluga-se'; if (n) texto(n, x, y + 4 * dpr, 12, '#1a1c1b'); } }
+    for (const [k, a, b, cor, cheio] of pinos.reverse()) { g.setTransform(dpr, 0, 0, dpr, a, b); g.beginPath(); g.arc(0, 0, cheio ? 12 : 4.5, 0, TAU); g.fillStyle = cor; g.fill(); g.lineWidth = cheio ? 2 : 1.5; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 1.5; if (cheio) g.stroke(p2(k)); } g.setTransform(1, 0, 0, 1, 0, 0);
     if (this.destino) { const [a, b] = borda(na(this.destino.x, this.destino.z), 20); g.beginPath(); g.arc(a, b, 8 * dpr, 0, TAU); g.fillStyle = '#d1387f'; g.fill(); g.lineWidth = 3 * dpr; g.strokeStyle = '#fff'; g.stroke(); }
     const [a, b] = na(p.x, p.z); g.setTransform(dpr, 0, 0, dpr, a, b); g.rotate(giro - p.g); g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, 8.5); g.lineTo(-4, 0); g.lineTo(-8, -8.5); g.closePath(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#1a1c1b'; g.fill();
     if (perto) { const n = [W / 2 - Math.sin(-giro) * 1e4, H / 2 - Math.cos(giro) * 1e4], [nx, ny] = borda(n, 15 * dpr); g.setTransform(dpr, 0, 0, dpr, nx, ny); g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fillStyle = '#f6f6f4'; g.fill(); g.fillStyle = '#1a1c1b'; g.font = '600 12px Sofia'; g.textAlign = 'center'; g.fillText('N', 0, 4); }
   }
-  pinta() { const k = Math.min(2, devicePixelRatio), W = Math.round(innerWidth * k), H = Math.round(innerHeight * k); if (this.c.width !== W || this.c.height !== H) { this.c.width = W; this.c.height = H; } const v = this.v; v.x = Math.min(X0 + LARG, Math.max(X0, v.x)); v.z = Math.min(Z0 + ALT, Math.max(Z0, v.z)); this.desenha(this.c.getContext('2d'), W, H, v, 0, false, k); }
+  pinta() { const k = Math.min(2, devicePixelRatio), W = Math.round(innerWidth * k), H = Math.round(innerHeight * k); if (this.c.width !== W || this.c.height !== H) { this.c.width = W; this.c.height = H; } const v = this.v, prende = (c, o, t, l) => { const m = l / v.e / 2; return m * 2 > t ? o + t / 2 : Math.min(o + t - m, Math.max(o + m, c)); }; v.e = Math.max(this.menor(), v.e); v.x = prende(v.x, X0, LARG, innerWidth); v.z = prende(v.z, Z0, ALT, innerHeight); this.desenha(this.c.getContext('2d'), W, H, v, 0, false, k); }
   // canto da tela; quem dirige vê mais longe
   radar(liga, dt) {
     const el = $('mini'); if (el.hidden === liga) el.hidden = !liga; if (!liga || this.aberto) return;

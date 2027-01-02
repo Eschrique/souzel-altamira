@@ -65,6 +65,14 @@ export class Agua {
        c=mix(c,vec3(.80,.85,.86)*luz*.95,clamp(f,0.,1.)*.9);gl_FragColor=vec4(neblina(c,vMundo),1.);}`,
     }));
     this.m.frustumCulled = false; cena.add(this.m);
+    // a superfície vista de baixo: um círculo de céu em cima da cabeça e, fora dele, o espelho escuro do próprio mar
+    this.teto = new T.Mesh(this.m.geometry, new T.ShaderMaterial({ side: T.BackSide, uniforms: this.u, vertexShader: this.m.material.vertexShader, fragmentShader: `precision highp sampler3D;varying vec3 vMundo;varying vec2 vP;uniform sampler2D uOnda;uniform vec3 uLuzSol;${CEU}${fog}${COSTA}${ONDA_GLSL}
+      vec2 on(vec2 p){return texture2D(uOnda,p).xy*2.-1.;}
+      void main(){vec3 d=vMundo-cameraPosition;float L=length(d);d/=L;vec2 p=vP;float t=uT*2.2;vec3 h=mar(p,uT,forcaMar(costa(p)),.2);vec2 n=(on(p*.031+t*vec2(.0061,.0043))*.6+on(p*.093+t*vec2(.012,-.015))*.6+on(p.yx*.31+t*vec2(.031,.022))*.5)*.20*smoothstep(50.,4.,L)-h.yz;
+       vec3 N=normalize(vec3(n.x,1.,n.y));vec3 r=refract(d,-N,1.33);float ok=step(.01,dot(r,r)),c=max(dot(d,N),0.),F=mix(1.,.02+.98*pow(1.-max(dot(r,N),0.),5.),ok);
+       vec3 ceu=corCeu(normalize(r+vec3(0.,.03,0.)))*1.15+uLuzSol*sombraNuvem(vMundo)*(pow(max(dot(r,uSol),0.),220.)*5.+pow(max(dot(r,uSol),0.),12.)*.25)*ok;
+       vec3 luz=uLuzSol*max(uSol.y,0.)*.32+textureLod(uLut,vec2(.5,.7),6.).rgb,espelho=vec3(.018,.16,.19)*luz*(.7+.6*clamp(n.x*3.+.5,0.,1.));
+       gl_FragColor=vec4(mix(ceu,espelho,F),1.);}` })); this.teto.frustumCulled = false; this.teto.visible = false; cena.add(this.teto);
     this.esconde = []; // objetos miúdos que não valem o custo no reflexo
     // respingos: gotas que sobem, caem e somem
     const G = this.G = q.fino ? 2400 : 600, g = new T.BufferGeometry(); this.gp = new Float32Array(G * 4); this.gv = new Float32Array(G * 4); this.gi = 0; g.setAttribute('position', new T.BufferAttribute(new Float32Array(G * 3), 3)); g.setAttribute('aG', new T.BufferAttribute(this.gp, 4).setUsage(T.DynamicDrawUsage));
@@ -73,10 +81,10 @@ export class Agua {
   }
 
   // joga n gotas de (x, y, z) com a velocidade dada, espalhadas por `abre`
-  respinga(x, y, z, vx, vy, vz, n, abre) { for (; n > Math.random(); n--) { const i = this.gi = (this.gi + 1) % this.G * 4, a = () => (Math.random() - 0.5) * 2 * abre; this.gi = i / 4; const u = Math.random() * 0.034; this.gp.set([x + vx * u + a() * 0.12, y, z + vz * u + a() * 0.12, 1], i); this.gv.set([vx + a(), vy * (0.5 + Math.random() * 0.7), vz + a(), 0.7 + Math.random() * 0.8], i); } }
+  respinga(x, y, z, vx, vy, vz, n, abre, bolha) { for (; n > Math.random(); n--) { const i = this.gi = (this.gi + 1) % this.G * 4, a = () => (Math.random() - 0.5) * 2 * abre; this.gi = i / 4; const u = Math.random() * 0.034; this.gp.set([x + vx * u + a() * 0.12, y, z + vz * u + a() * 0.12, 1], i); this.gv.set([vx + a(), vy * (0.5 + Math.random() * 0.7), vz + a(), bolha ? -3 : 0.7 + Math.random() * 0.8], i); } }
   // corpos: [chave, x, z, raio, empurrão, espuma]
   mexe(R, dt, foco, corpos) {
-    const P = this.gp, W = this.gv; for (let i = 0; i < this.G * 4; i += 4) if (P[i + 3] > 0) { W[i + 1] -= 8.5 * dt; const k = Math.exp(-dt * 0.9); W[i] *= k; W[i + 2] *= k; P[i] += W[i] * dt; P[i + 1] += W[i + 1] * dt; P[i + 2] += W[i + 2] * dt; P[i + 3] -= dt / W[i + 3]; if (P[i + 1] < NIVEL - 0.4) P[i + 3] = 0; } this.gotas.geometry.attributes.aG.needsUpdate = true;
+    const P = this.gp, W = this.gv; for (let i = 0; i < this.G * 4; i += 4) if (P[i + 3] > 0) { if (W[i + 3] < 0) { P[i] += Math.sin(P[i + 1] * 7 + i) * dt * 0.25; P[i + 1] += (0.9 + W[i + 1] * 0.4) * dt; P[i + 3] = P[i + 1] > NIVEL - 0.05 ? 0 : 0.9; continue; } W[i + 1] -= 8.5 * dt; const k = Math.exp(-dt * 0.9); W[i] *= k; W[i + 2] *= k; P[i] += W[i] * dt; P[i + 1] += W[i + 1] * dt; P[i + 2] += W[i + 2] * dt; P[i + 3] -= dt / W[i + 3]; if (P[i + 1] < NIVEL - 0.4) P[i + 3] = 0; } this.gotas.geometry.attributes.aG.needsUpdate = true;
     // passo fixo de 1/60: a onda anda igual em qualquer aparelho
     this.sobra = Math.min(this.sobra + dt * 60, 4); const n = Math.floor(this.sobra); if (!n) return; this.sobra -= n; const u = this.sim.uniforms, px = LADO / this.N, x = Math.round(foco.x / px) * px, z = Math.round(foco.z / px) * px; u.uDt.value = 1 / 60;
     const vis = corpos.map(([k, a, b]) => { const o = this.antes.get(k) ?? [a, b]; return Math.hypot(o[0] - a, o[1] - b) > 12 ? [a, b] : o; }); this.antes = new Map(corpos.map(c => [c[0], [c[1], c[2]]])); const alvo = R.getRenderTarget();
@@ -91,8 +99,7 @@ export class Agua {
   tamanho(w, h) { this.gotas.material.uniforms.uAlt.value = h * 1.1; this.rt?.setSize(Math.ceil(w * this.q.reflexo), Math.ceil(h * this.q.reflexo)); }
 
   reflete(R, cena, cam) {
-    this.u.uAqui.value.set(cam.matrixWorld.elements[12], cam.matrixWorld.elements[14]);
-    if (!this.rt) return;
+    if (!this.rt || this.teto.visible) return;
     const c = this.cam, e = cam.matrixWorld.elements;
     // câmera espelhada no plano y = NIVEL
     const pos = new T.Vector3().setFromMatrixPosition(cam.matrixWorld), olha = new T.Vector3(-e[8], -e[9], -e[10]);

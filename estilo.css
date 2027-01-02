@@ -65,6 +65,7 @@ button.lin{width:100%;text-align:left}button.lin:hover{background:var(--alto)}
 #atlasB,#atlasF{position:absolute;background:var(--fundo);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.16)}
 #atlasB{top:calc(12px + env(safe-area-inset-top));right:12px;display:flex;padding:4px}#atlasB button{height:44px;padding:0 16px;border-radius:8px;font-weight:500}#atlasB button:hover{background:var(--alto)}
 #atlasF{left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(420px,calc(100% - 24px));padding:16px;display:flex;flex-direction:column;gap:4px}#atlasF strong{font-size:20px;line-height:24px}#atlasF span{color:var(--sec)}#atlasF .duo{margin-top:12px}
+#folego{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));width:200px;padding:8px 16px 12px;background:var(--fundo);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.16)}#folego i{background:#17707c}#folego.baixo i{background:var(--ruim)}
 #acao{left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));height:48px;padding:0 16px 0 12px;display:flex;align-items:center;gap:12px;white-space:nowrap}
 kbd{font:inherit;font-weight:600;min-width:28px;line-height:28px;text-align:center;border-radius:6px;background:var(--tinta);color:#fff}
 #avisos{bottom:calc(140px + env(safe-area-inset-bottom))}

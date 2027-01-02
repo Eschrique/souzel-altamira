@@ -22,7 +22,7 @@ const prende = (v, a, b) => Math.min(b, Math.max(a, v));
 // onde o casco cabe: água com meio palmo de fundo, longe do cais e fora das pontes baixas
 export function navega(x, z) {
   if (terra(x, z) > -2.5 || x < -1700 || x > 2000 || z > 1500 || z < -1500 || (z < 1.5 && x > CAIS[0] - 6 && x < CAIS[1] + 6)) return false;
-  return distEstrada(x, z) > 14 || pista(x, z) > 1.9;
+  return distEstrada(x, z) > 13.5 || pista(x, z) > 1.9;
 }
 export const JET = { vmax: 27, preco: 38000, aluguel: 150, L: 3.37 };
 // põe o jet ski na ponta do píer mais perto, virado para fora

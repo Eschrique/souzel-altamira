@@ -6,6 +6,7 @@ import { onda, passoJet, noPier, larga, JET } from './mar.js';
 import { U } from './ceu.js';
 import { CARROS, OBRAS } from './economia.js';
 import { Gente, UNIFORME } from './pessoa.js';
+import { Ator } from './ator.js';
 import { PISO } from './predios.js';
 
 const NC = NX - 1, NL = NZ - 1, RAIO = 0.36, TAU = Math.PI * 2, prende = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -32,9 +33,9 @@ export class Rua {
   constructor(cena, jogo, cidade, predios, veic, pessoas, q) {
     Object.assign(this, { jogo, cidade, predios, veic }); const e = jogo.e;
     e.eu ??= { x: CASA.x, z: CASA.porta - 1.6, g: Math.PI * 0.9 }; if (!this.anda(e.eu.x, e.eu.z)) Object.assign(e.eu, { x: CASA.x, z: CASA.porta - 1.6 }); e.carro ??= { m: 0 }; if (e.carro.x === undefined || !pisavel(e.carro.x, e.carro.z)) Object.assign(e.carro, { x: 90, z: -203, g: 0 });
-    this.p = e.eu; this.dirige = this.pilota = false; this.nado = 0; this.queda = 0; this.gotas = []; if (e.jet?.x !== undefined) Object.assign(e.jet, { y: NIVEL, vy: 0, vx: 0, vz: 0, p: 0, r: 0, ar: 0 }); this.vel = 0; this.V = 0; this.frente = this.lado = 0; this.fase = 0; this.amp = 0; this.roda = 0;
-    this.cam = { g: -1.25, i: 0.16, d: 4.6 }; this.mexeu = 9; this.sx = this.p.x; this.sz = this.p.z; this.dc = 4.6; this.y = 0.15; this.t = 0;
-    this.povo = new Gente(cena, pessoas, 48); this.fino = q.fino; e.eu.m ??= 1; this.gx = {};
+    this.p = e.eu; this.dirige = this.pilota = false; this.nado = 0; this.queda = 0; this.gotas = []; this.sub = false; this.fundo = this.sobe_ = this.rumo = 0; this.ar = 1; if (e.jet?.x !== undefined) Object.assign(e.jet, { y: NIVEL, vy: 0, vx: 0, vz: 0, p: 0, r: 0, ar: 0 }); this.vel = 0; this.V = 0; this.frente = this.lado = 0; this.fase = 0; this.amp = 0; this.roda = 0;
+    this.cam = { g: -1.25, i: 0.13, d: 3.9 }; this.mexeu = 9; this.sx = this.p.x; this.sz = this.p.z; this.dc = 3.9; this.y = pista(this.p.x, this.p.z) + 0.15; this.t = 0;
+    this.povo = new Gente(cena, pessoas, 48); this.ator = new Ator(cena, this.povo); this.ator.modelo(e.eu.m ?? 1); this.om = this.ac = this.pressa = this.folego = this.dta = 0; this.fino = q.fino; e.eu.m ??= 1; this.gx = {};
     this.andam = Array.from({ length: q.gente }, (_, i) => ({ k: i + 5, v: 1.05 + (i * 0.37 % 1) * 0.5, sen: i % 2 ? 1 : -1, s: 0, c: -99, l: 0, f: i, loja: null })); this.r = Math.random;
   }
   solidos(x, z) { // tudo que barra perto do ponto
@@ -59,15 +60,16 @@ export class Rua {
   // volta para onde estava se o passo cai onde não pode, deslizando pela margem
   seca(o, x, z, pode = pisavel) { if (pode(o.x, o.z)) return false; const a = o.x, b = o.z; if (pode(a, z)) o.z = z; else if (pode(x, b)) o.x = x; else { o.x = x; o.z = z; } return true; }
   rodas(c) { const a = Math.cos(c.g), b = -Math.sin(c.g); return [1.45, 0, -1.45].map(k => ({ x: c.x + a * k, z: c.z + b * k, k })); }
-  chao(x, z) { if (pier(x, z)) return TABUA; if (distEstrada(x, z) < 12.4) { const y = pista(x, z); if (!(this.nado > 0.5 && y > 1.5)) return y + 0.03; } if (distCidade(x, z) > 0.5) return altura(x, z); if (z > -41) return 0.02; const [c, l] = quadraDe(x, z); if (!urbana(c, l)) return 0; if (Math.abs(x - XS[c] - 40) > 34 || Math.abs(z - ZS[l] + 40) > 31) return 0; const o = this.lote(x, z, 12.6); return o && this.predios.v[o.id]?.loja ? PISO : 0.15; }
+  chao(x, z) { if (pier(x, z)) return TABUA; if (distEstrada(x, z) < 12.4) { const y = pista(x, z); if (y < 1.5 || this.y > y - 1.4) return y + 0.03; } if (distCidade(x, z) > 0.5) return altura(x, z); if (z > -41) return 0.02; const [c, l] = quadraDe(x, z); if (!urbana(c, l)) return 0; if (Math.abs(x - XS[c] - 40) > 34 || Math.abs(z - ZS[l] + 40) > 31) return 0; const o = this.lote(x, z, 12.6); return o && this.predios.v[o.id]?.loja ? PISO : 0.15; }
   lote(x, z, frente = 16) { const [c, l] = quadraDe(x, z); return (porQuadra[c + ',' + l] || []).find(o => { const s = o.lz ? -1 : 1, d = (z - o.z) * s; return Math.abs(x - o.x) < 15.3 && d > -13 && d < frente; }); }
 
   // o que a tecla de ação faz agora: [texto, tipo, valor]
   acao() {
     if (this.pilota) return Math.abs(this.vel) < 5 ? ['Descer do jet ski', 'desce'] : null;
-    if (this.dirige) return Math.abs(this.vel) < 4 ? ['Sair do carro', 'sai'] : null;
+    if (this.dirige) return Math.abs(this.vel) < 4 ? ['Sair do carro', 'sai'] : null; if (this.sub) return ['Subir para respirar', 'emerge'];
     const { x, z } = this.p, c = this.jogo.e.carro, J = this.jogo.e.jet; if (J?.x !== undefined && Math.hypot(x - J.x, z - J.z) < 3.6) return ['Subir no jet ski', 'jet'];
     { const q = pier(x, z); if (q && q[0] > q[2].L - 16) return [J?.meu ? 'Trazer seu jet ski' : `Alugar jet ski por R$ ${JET.aluguel}`, 'aluga']; } if (Math.hypot(x - c.x, z - c.z) < 3.1) return [`Dirigir ${CARROS[c.m].nome}`, 'carro'];
+    if (this.nado > 0.5) return this.ar > 0.25 ? ['Mergulhar', 'mergulha'] : null;
     { const i = CASAS.findIndex(c => Math.hypot(x - c.porta[0], z - c.porta[1]) < 4); if (i >= 0) return this.jogo.casas.includes(i) ? ['Dormir até as 7 h', 'dorme', i] : [`Ver ${CASAS[i].nome}`, 'aba', 'casas']; }
     if (Math.abs(x - CENTRO.x) < 34 && z > CENTRO.z - 8 && z < CENTRO.z + 34) return ['Entrar na corretora', 'aba', 'bolsa'];
     if (Math.abs(x - FORNECEDOR.x) < 34 && Math.abs(z - FORNECEDOR.z) < 16) return ['Falar com o distribuidor', 'aba', 'mercado'];
@@ -80,11 +82,11 @@ export class Rua {
     for (const s of [1, -1]) { const o = { x: c.x - Math.sin(c.g) * 1.7 * s, z: c.z - Math.cos(c.g) * 1.7 * s }, a = o.x, b = o.z; this.afasta(o, RAIO); Object.assign(this.p, o); if (Math.hypot(o.x - a, o.z - b) < 0.3) break; }
   }
   // sobe no que está na água; vindo do píer, ele aparece ao lado da ponta
-  sobe(traz) { const J = this.jogo.e.jet ??= {}; if (traz) Object.assign(J, larga(noPier(this.p.x, this.p.z)[0])); this.pilota = true; this.nado = 0; this.vel = 0; this.p.x = J.x; this.p.z = J.z; this.cam.g = Math.atan2(-Math.cos(J.g), Math.sin(J.g)); this.cam.i = 0.14; this.mexeu = 9; }
+  sobe(traz) { const J = this.jogo.e.jet ??= {}; if (traz) Object.assign(J, larga(noPier(this.p.x, this.p.z)[0])); this.pilota = true; this.sub = false; this.nado = this.fundo = this.rumo = 0; this.vel = 0; this.p.x = J.x; this.p.z = J.z; this.cam.g = Math.atan2(-Math.cos(J.g), Math.sin(J.g)); this.cam.i = 0.14; this.mexeu = 9; }
   desce() { const J = this.jogo.e.jet, c = Math.cos(J.g), s = -Math.sin(J.g); this.pilota = false; this.vel = this.V = 0; const o = [1, -1].map(l => ({ x: J.x - s * 2 * l, z: J.z + c * 2 * l })); Object.assign(this.p, o.find(q => pier(q.x, q.z)) || o[0]); this.y = J.y; }
   // ex, ez: comando de -1 a 1 (lado, frente); corre: Shift ou manche no fim
-  passo(dt, ex, ez, corre, devagar) {
-    this.t += dt; this.mexeu += dt; const e = this.jogo.e, p = this.p, cansado = e.energia <= 0, C = e.carro, vs = this.jogo.malha.vs, t = U.uT.value; let agua = 0;
+  passo(dt, ex, ez, corre, devagar, vert = 0) {
+    this.t += dt; this.dta += dt; this.mexeu += dt; const e = this.jogo.e, p = this.p, cansado = e.energia <= 0, C = e.carro, vs = this.jogo.malha.vs, t = U.uT.value; let agua = 0;
     if (this.pilota) {
       const J = e.jet, c = Math.cos(J.g), s = -Math.sin(J.g), perto = this.cidade.cascos.filter(b => Math.abs(b[0] - J.x) < 24 && Math.abs(b[1] - J.z) < 24).concat(this.veic.cascos), n = Math.ceil(dt / 0.017); let tapa = 0; for (let i = 0; i < n; i++) tapa = Math.max(tapa, passoJet(J, dt / n, ex, ez, t + dt * i / n, perto));
       this.vel = J.vel; p.x = J.x; p.z = J.z; p.g = J.g; this.y = J.y; const v = Math.abs(J.vel), k = v / JET.vmax, gota = (...a) => this.gotas.push(a);
@@ -105,46 +107,59 @@ export class Rua {
       if (this.seca(C, X0, Z0)) this.vel *= 1 - Math.min(1, dt * 9);
       p.x = C.x; p.z = C.z; p.g = C.g; if (this.mexeu > 1.2 && Math.abs(this.vel) > 1) this.cam.g += volta(this.cam.g, Math.atan2(-Math.cos(C.g), Math.sin(C.g))) * Math.min(1, dt * 2.6);
     } else {
-      // anda, trota ou corre. O corpo vira primeiro e o passo segue o corpo: nada de deslizar de lado
-      const m = Math.min(1, Math.hypot(ex, ez)), quer = m < 0.08 ? 0 : cansado ? 1.15 : this.nado > 0.5 ? (corre ? 2.5 : 1.5) : corre ? 5.6 : devagar || m < 0.6 || this.y > 0.24 && this.lote(p.x, p.z, 12.4) ? 1.45 : 3, V0 = this.V; let gira = 0;
+      // anda por padrão; correndo, sai num trote e só depois dispara. O corpo tem peso: o giro e a arrancada sobem e descem aos poucos
+      const m = Math.min(1, Math.hypot(ex, ez)), nadando = this.nado > 0.5; this.pressa = corre && m > 0.5 && this.V > 2.6 ? this.pressa + dt : 0;
+      const quer = m < 0.08 ? 0 : cansado ? 1.1 : nadando ? (this.sub ? corre ? 3 : 1.9 : corre ? 2.5 : 1.5) : corre ? (this.pressa > 1.3 ? 6 : 3.5) : devagar || m < 0.6 ? 1 : 1.55, V0 = this.V; let v = 0;
       if (quer) {
-        const alvo = Math.atan2(ex * Math.sin(this.cam.g) + ez * Math.cos(this.cam.g), ex * Math.cos(this.cam.g) - ez * Math.sin(this.cam.g)), d = volta(p.g, alvo), teto = V0 < 0.4 ? 13 : 10.5 - V0 * 0.9; gira = prende(d * 9, -teto, teto); if (Math.abs(gira * dt) > Math.abs(d)) gira = d / dt; p.g += gira * dt;
-        const v = quer * Math.max(0.12, Math.cos(Math.min(1.5, Math.abs(d)))); this.V += prende(v - this.V, -10 * dt, (V0 < 1.5 ? 6.5 : 4.5) * dt);
-      } else this.V = Math.max(0, this.V - 9 * dt);
-      const x = p.x, z = p.z; p.x += Math.cos(p.g) * this.V * dt; p.z -= Math.sin(p.g) * this.V * dt; this.afasta(p, RAIO);
+        const alvo = Math.atan2(ex * Math.sin(this.cam.g) + ez * Math.cos(this.cam.g), ex * Math.cos(this.cam.g) - ez * Math.sin(this.cam.g)), d = volta(p.g, alvo), w = prende(11 - V0 * 0.8, 6.5, 11), q = (this.om - w * d) * dt, s = Math.exp(-w * dt); // mola sem balanço até o rumo pedido
+        this.om = prende((this.om - w * q) * s, -7, 7); p.g = Math.abs(this.om) < 7 ? alvo + (q - d) * s : p.g + this.om * dt; v = quer * Math.max(0.1, Math.cos(Math.min(1.5, Math.abs(d) * 0.9))); // meia-volta freia, vira e sai de novo
+      } else { this.om *= Math.exp(-dt * 10); p.g += this.om * dt; }
+      this.ac += (prende((v - V0) * 6, -9, V0 < 1.6 ? 4.5 : 3.4) - this.ac) * Math.min(1, dt * 16); this.V = Math.max(0, V0 + this.ac * dt); if (!quer && this.V < 0.04) this.V = this.ac = 0;
+      const x = p.x, z = p.z; const plano = this.sub ? Math.cos(this.rumo) : 1; p.x += Math.cos(p.g) * this.V * plano * dt; p.z -= Math.sin(p.g) * this.V * plano * dt; this.afasta(p, RAIO);
       for (const w of this.rodas(C)) { const dx = p.x - w.x, dz = p.z - w.z, D = Math.hypot(dx, dz) || 1; if (D < 1.25) { p.x = w.x + dx / D * 1.25; p.z = w.z + dz / D * 1.25; } }
       this.seca(p, x, z, this.anda);
       // da canela em diante a água segura o passo; quando não dá mais pé, nada
       if (terra(p.x, p.z) < 12 && !pier(p.x, p.z)) { const ch = this.chao(p.x, p.z), h = onda(p.x, p.z, t); agua = h - ch; if (ch > NIVEL + 1) agua = 0; if (agua > 0.25 && this.nado < 0.5) { const f = Math.max(0.32, 1 - agua * 0.62), c = 1 - f; p.x -= (p.x - x) * c; p.z -= (p.z - z) * c; } }
-      const nada = agua > (this.nado > 0.5 ? 1.15 : 1.3); this.nado += ((nada ? 1 : 0) - this.nado) * Math.min(1, dt * 5);
-      if (agua > 0.1 && this.amp > 0.5 && (this.passada = (this.passada || 0) + dt * this.amp) > (nada ? 0.55 : 0.5)) { this.passada = 0; const c = Math.cos(p.g), s = -Math.sin(p.g), l = this.fase % 1 < 0.5 ? 1 : -1; this.gotas.push([p.x + c * 0.5 - s * 0.3 * l, onda(p.x, p.z, t) + 0.05, p.z + s * 0.5 + c * 0.3 * l, c * this.amp * 0.6, 1 + this.amp * 0.3, s * this.amp * 0.6, nada ? 16 : 8 + this.amp * 7, 0.6]); }
+      const nada = agua > (this.nado > 0.5 ? 1 : 1.18); this.nado += ((nada ? 1 : 0) - this.nado) * Math.min(1, dt * 5);
+      this.mergulho(dt, nada, agua, ez, corre, vert);
+      if (agua > 0.1 && this.fundo < 0.5 && this.amp > 0.5 && (this.passada = (this.passada || 0) + dt * this.amp) > (nada ? 0.55 : 0.5)) { this.passada = 0; const c = Math.cos(p.g), s = -Math.sin(p.g), l = this.fase % 1 < 0.5 ? 1 : -1; this.gotas.push([p.x + c * 0.5 - s * 0.3 * l, onda(p.x, p.z, t) + 0.05, p.z + s * 0.5 + c * 0.3 * l, c * this.amp * 0.6, 1 + this.amp * 0.3, s * this.amp * 0.6, nada ? 16 : 8 + this.amp * 7, 0.6]); }
       // o que andou de fato é o que move as pernas: contra a parede ele para
-      const real = Math.min(this.V, Math.hypot(p.x - x, p.z - z) / dt), k = Math.min(1, dt * 12); this.V = Math.min(this.V, real + 1.2); this.amp += (real - this.amp) * k; if (this.amp < 0.04 && !nada) this.fase = 0.2; this.fase += (nada ? 0.35 + this.amp * 0.32 : this.povo.cadencia(this.amp, 2, p.m)) * dt;
-      const e = Math.min(1, dt * 7); this.lado += (prende(gira * this.V * 0.011, -0.17, 0.17) - this.lado) * e; this.frente += (prende((this.V - V0) / dt * 0.014, -0.09, 0.09) + Math.max(0, this.V - 3.2) * 0.022 - this.frente) * e;
+      const real = Math.min(this.V, Math.hypot(p.x - x, p.z - z) / dt / Math.max(0.2, plano)), k = Math.min(1, dt * 12); this.V = Math.min(this.V, real + 1.2); this.amp += (real - this.amp) * k; if (this.amp < 0.04 && !nada) this.fase = 0.2; this.fase += (nada ? this.sub ? 0.18 + this.amp * 0.17 : 0.3 + this.amp * 0.3 : this.ator.cadencia(this.amp, p.m)) * dt;
+      const e = Math.min(1, dt * 7); this.lado += (prende(this.om * this.V * 0.06, -0.2, 0.2) - this.lado) * e; this.frente += (prende(this.ac * 0.03, -0.12, 0.11) + Math.max(0, this.V - 3.6) * 0.02 - this.frente) * e; this.folego = prende(this.folego + (this.V > 4.5 ? 0.12 : -0.14) * dt, 0, 1);
       // sem ninguém mexer nela, a câmera volta devagar para trás de quem anda
       if (this.mexeu > 1.1 && this.V > 0.8) this.cam.g += Math.sin(volta(this.cam.g, Math.atan2(-Math.cos(p.g), Math.sin(p.g)))) * dt * (0.5 + this.V * 0.16);
     }
     // degrau e ladeira se acompanham; do cais, da ponte ou do píer se cai de verdade
-    if (!this.pilota) { const h = onda(p.x, p.z, t), y = this.nado > 0.02 && agua > 0.9 ? h - 1.42 : this.chao(p.x, p.z); if (y < this.y - 0.5 && !this.dirige) { this.queda += 9.8 * dt; this.y -= this.queda * dt; if (this.y <= y || (y < NIVEL - 0.2 && this.y < h - 1.42)) { if (y < NIVEL - 0.2) this.gotas.push([p.x, h, p.z, 0, 1.5 + this.queda * 0.5, 0, 30 + this.queda * 18, 1.4]); this.y = Math.max(this.y, y); this.queda = 0; } } else { this.queda = 0; this.y += (y - this.y) * Math.min(1, dt * 12); } }
+    if (!this.pilota) { const h = onda(p.x, p.z, t), y = this.nado > 0.02 && agua > 0.9 ? h - 1.42 - this.fundo : this.chao(p.x, p.z); if (y < this.y - 0.5 && !this.dirige) { this.queda += 9.8 * dt; this.y -= this.queda * dt; if (this.y <= y || (y < NIVEL - 0.2 && this.y < h - 1.42)) { if (y < NIVEL - 0.2) this.gotas.push([p.x, h, p.z, 0, 1.5 + this.queda * 0.5, 0, 30 + this.queda * 18, 1.4]); if (y < NIVEL - 1.5) { this.nado = 1; this.fundo = Math.min(1.6, this.queda * 0.2); } this.y = Math.max(this.y, y); this.queda = 0; } } else { this.queda = 0; this.y += (y - this.y) * Math.min(1, dt * 12); } }
     this.jogo.malha.obst = this.pilota || this.nado > 0.5 ? [] : [{ x: p.x, z: p.z, r: this.dirige ? 1.5 : 0.4 }]; if (!this.dirige && Math.hypot(C.x - p.x, C.z - p.z) < 400) this.jogo.malha.obst.push({ x: C.x, z: C.z, r: 0.9 });
     const l = !this.dirige && !this.pilota && this.lote(p.x, p.z, 12.4), meu = l && e.lotes[l.id]?.tipo ? l.id : null; if (meu !== this.jogo.dentro) this.jogo.dentro = meu;
   }
+  // por baixo d'água se vai para onde a câmera aponta; C desce, espaço sobe. Sem fôlego o corpo sobe sozinho
+  mergulho(dt, nada, agua, ez, corre, vert) {
+    const h = this.nivel = onda(this.p.x, this.p.z, U.uT.value), max = Math.max(0, agua - 1); if (nada && !this.sub && vert < 0 && this.ar > 0.25 && max > 0.6) this.mergulha();
+    if (!nada) { this.sub = false; this.fundo = Math.max(0, this.fundo - dt * 3); this.rumo *= Math.exp(-dt * 6); this.ar = Math.min(1, this.ar + dt / 5); return; }
+    let vy = -1.5; if (this.sub) { const olha = Math.sin(prende(this.cam.i - 0.13, -1.1, 1.1)); vy = olha * ez * this.V - vert * 1.5 + (this.fundo < 1.3 && this.desce_ > 0 ? 1.7 : 0); this.desce_ -= dt; this.ar -= dt / (corre ? 34 : 45); if (this.ar <= 0) { this.ar = 0; this.sub = false; this.jogo.avisa('Sem fôlego: subindo para respirar', 'ruim'); } } else if (this.fundo < 0.3) this.ar = Math.min(1, this.ar + dt / 5);
+    this.sobe_ += (vy - this.sobe_) * Math.min(1, dt * 4); const f = prende(this.fundo + this.sobe_ * dt, 0, max); if (f === this.fundo) this.sobe_ = 0; this.fundo = f; if (this.sub && f < 0.25 && this.desce_ < 0) this.sub = false;
+    this.rumo += (prende(-this.sobe_ / Math.max(1, this.V), -1.2, 1.2) * (this.fundo > 0.2 ? 1 : 0) - this.rumo) * Math.min(1, dt * 5);
+    if (this.fundo > 0.6 && (this.sopro = (this.sopro || 0) - dt) < 0) { this.sopro = 0.12 + Math.random() * (Math.random() < 0.3 ? 1.6 : 0.15); const c = Math.cos(this.p.g), s = -Math.sin(this.p.g); this.gotas.push([this.p.x + c * 0.8, h - this.fundo + 0.1, this.p.z + s * 0.8, 0, 0.9, 0, 2, 0.25, true]); }
+  }
+  mergulha() { this.sub = true; this.desce_ = 1.2; const { x, z } = this.p; this.gotas.push([x, this.nivel, z, 0, 2, 0, 26, 0.9]); }
   // quem mexe na água em volta: [chave, x, z, raio, empurrão, espuma]
   corpos() {
     const l = [], e = this.jogo.e, J = e.jet; if (J?.x !== undefined && J.ar < 0.1) { const k = Math.min(1, Math.abs(J.vel || 0) / 14), c = Math.cos(J.g), s = -Math.sin(J.g); l.push(['jet', J.x + c * 0.4, J.z + s * 0.4, 0.8, 0.012 + 0.05 * k, 0.02 * k], ['jato', J.x - c * 1.5, J.z - s * 1.5, 0.42 + 0.25 * k, 0.03 * k, 0.04 + 0.3 * k]); }
-    if (!this.pilota && !this.dirige && terra(this.p.x, this.p.z) < 3 && this.y < NIVEL + 0.2) { const k = Math.min(1, this.amp / 2), c = Math.cos(this.p.g), s = -Math.sin(this.p.g); l.push(['eu', this.p.x, this.p.z, 0.42, 0.012 + 0.03 * k, 0.05 * k]); if (this.nado > 0.5) l.push(['pes', this.p.x - c * 0.9, this.p.z - s * 0.9, 0.26, 0.02 * k, 0.11 * k]); }
+    if (!this.pilota && !this.dirige && this.fundo < 0.6 && terra(this.p.x, this.p.z) < 3 && this.y < NIVEL + 0.2) { const k = Math.min(1, this.amp / 2), c = Math.cos(this.p.g), s = -Math.sin(this.p.g); l.push(['eu', this.p.x, this.p.z, 0.34, 0.002 + 0.007 * k, 0.05 * k]); if (this.nado > 0.5) l.push(['pes', this.p.x - c * 0.9, this.p.z - s * 0.9, 0.26, 0.008 * k, 0.11 * k]); }
     return l;
   }
   // câmera atrás do ombro, que encosta nas paredes em vez de atravessar
   camera(cam, dt, salto) {
-    const { p, cam: c } = this, V = this.dirige || this.pilota, sk = salto || V || Math.hypot(p.x - this.sx, p.z - this.sz) > 4 ? 1 : 1 - Math.exp(-dt * 11); this.sx += (p.x - this.sx) * sk; this.sz += (p.z - this.sz) * sk; c.i = prende(c.i, -0.22, 1.2); c.d = prende(c.d, 2, 14); const D = this.pilota ? c.d + 1.6 : this.dirige ? c.d + 4.2 : c.d, ay = (this.pilota ? this.yc = (this.yc ?? this.y) + (this.y - (this.yc ?? this.y)) * (salto ? 1 : Math.min(1, dt * 5)) : this.y + 0.25 * this.nado) + (this.pilota ? 1.35 : V ? 1.9 : 1.62 + Math.sin(this.fase * 4 * Math.PI) * 0.012 * Math.min(3, this.amp)), ci = Math.cos(c.i), d = [Math.sin(c.g) * ci, Math.sin(c.i), Math.cos(c.g) * ci]; let m = D;
-    const lado = V ? 0 : 0.38 * Math.min(1, D / 3), ox = this.sx + Math.cos(c.g) * lado, oz = this.sz - Math.sin(c.g) * lado, F = 0.22;
+    const { p, cam: c } = this, V = this.dirige || this.pilota, sk = salto || V || Math.hypot(p.x - this.sx, p.z - this.sz) > 4 ? 1 : 1 - Math.exp(-dt * 9); this.sx += (p.x - this.sx) * sk; this.sz += (p.z - this.sz) * sk; c.i = prende(c.i, -0.22, 1.2); c.d = prende(c.d, 2, 14); const D = this.pilota ? c.d + 1.6 : this.dirige ? c.d + 4.9 : c.d + (this.puxa = (this.puxa || 0) + (Math.max(0, this.amp - 3) * 0.2 - (this.puxa || 0)) * Math.min(1, dt * 2.5)), ay = (this.pilota ? this.yc = (this.yc ?? this.y) + (this.y - (this.yc ?? this.y)) * (salto ? 1 : Math.min(1, dt * 5)) : this.y + 0.25 * this.nado - 0.35 * Math.min(1, this.fundo)) + (this.pilota ? 1.35 : V ? 1.9 : 1.62 + Math.sin(this.fase * 4 * Math.PI) * 0.009 * Math.min(4, this.amp)), ci = Math.cos(c.i), d = [Math.sin(c.g) * ci, Math.sin(c.i), Math.cos(c.g) * ci]; let m = D;
+    const lado = V ? 0 : 0.44 * Math.min(1, D / 3), ox = this.sx + Math.cos(c.g) * lado, oz = this.sz - Math.sin(c.g) * lado, F = 0.22;
     for (const [a, b, u, v, h, y = 0] of this.solidos(p.x, p.z)) {
       if (!y && h < 1.7) continue; let t0 = 0, t1 = m;
       for (const [o, e, q, w] of [[ox, d[0], a - F, b + F], [ay, d[1], y - F, h + F], [oz, d[2], u - F, v + F]]) { if (Math.abs(e) < 1e-6) { if (o < q || o > w) t1 = -1; continue; } const g = (q - o) / e, j = (w - o) / e; t0 = Math.max(t0, Math.min(g, j)); t1 = Math.min(t1, Math.max(g, j)); }
       if (t1 > t0 && t0 > 0) m = Math.min(m, t0);
     }
-    const xc = ox + d[0] * m, zc = oz + d[2] * m, ag = terra(xc, zc) < 4 ? onda(xc, zc, U.uT.value) + 0.35 : -99, base = Math.max(this.nado > 0.3 || this.pilota ? -99 : this.y + 0.25, ag); if (d[1] < 0) m = Math.min(m, Math.max(0.5, ay - base) / -d[1]); m = Math.max(0.5, m); this.dc = salto || m < this.dc ? m : this.dc + (m - this.dc) * Math.min(1, dt * 4);
+    const xc = ox + d[0] * m, zc = oz + d[2] * m, ag = terra(xc, zc) < 4 ? onda(xc, zc, U.uT.value) + 0.35 : -99, baixo = !V && this.fundo > 0.9, base = baixo ? altura(xc, zc) + 0.4 : Math.max(this.nado > 0.3 || this.pilota ? -99 : this.y + 0.25, ag); if (baixo && d[1] > 0) m = Math.min(m, Math.max(0.6, this.nivel - 0.4 - ay) / d[1]); if (d[1] < 0) m = Math.min(m, Math.max(0.5, ay - base) / -d[1]); m = Math.max(0.5, m); this.dc = salto || m < this.dc ? m : this.dc + (m - this.dc) * Math.min(1, dt * 4);
     cam.position.set(ox + d[0] * this.dc, ay + d[1] * this.dc, oz + d[2] * this.dc); cam.lookAt(ox - d[0] * 20, ay - d[1] * 20, oz - d[2] * 20); cam.updateMatrixWorld();
   }
 
@@ -152,9 +167,14 @@ export class Rua {
   gente(dt, foco, cam, naRua) {
     const { predios, jogo } = this, h = jogo.hora, G = this.povo; G.comeca(dt, cam.position);
     if (this.fino) G.capricha(this.p.m);
+    let eu = false;
     if (naRua && this.pilota) { const J = jogo.e.jet; G.poe(J.x, J.y, J.z, J.g, 2, 0, 0, 'pilota', this.p.m, -J.p, -J.r); }
-    else if (naRua && !this.dirige && this.nado > 0.5) { const k = this.deita = (this.deita || 0) + (Math.min(1, this.amp / 1.2) - (this.deita || 0)) * Math.min(1, dt * 4), a = 0.12 + 1.38 * k, r = Math.sin(a) * 0.95, c = Math.cos(this.p.g), s = -Math.sin(this.p.g), h = onda(this.p.x, this.p.z, U.uT.value); G.poe(this.p.x - c * r, h - 0.16 * k - 1.42 * Math.cos(a) * (1 - k * 0.9), this.p.z - s * r, this.p.g, 2, this.fase, 0, k > 0.4 ? 'nada' : 'boia', this.p.m, a, 0); }
-    else if (naRua && !this.dirige && this.dc > 0.9) G.poe(this.p.x, this.y, this.p.z, this.p.g, 2, this.fase, this.amp, 'para', this.p.m, this.frente, this.lado);
+    else if (naRua && !this.dirige && this.dc > 0.9) {
+      eu = true; const { p, cam: c } = this, dt = this.dta; let agua;
+      if (this.nado > 0.01) { const m = Math.min(1, dt * 3.5); this.deita = (this.deita || 0) + (Math.min(1, this.amp / 1.1) * (this.sub ? 0.7 : 1) + (this.sub ? 0.3 : 0) - (this.deita || 0)) * m; this.peito = (this.peito || 0) + ((this.fundo > 0.5 ? 1 : 0) - (this.peito || 0)) * m; const a = 0.12 + 1.38 * this.deita - this.rumo * this.deita; agua = { k: this.nado, deita: this.deita, fundo: this.peito, a, y: this.nivel - 0.47 + 0.35 * this.deita - this.fundo }; } else this.deita = this.peito = 0;
+      this.ator.poe(dt, p.m, p, this.y, this.amp, this.fase, this.frente, this.lado, this.om, volta(p.g, Math.atan2(Math.cos(c.g), -Math.sin(c.g))), c.i - 0.13, this.folego, (x, z) => this.chao(x, z), agua);
+    }
+    if (!eu) this.ator.esconde(); this.dta = 0;
     const [fc, fl] = quadraDe(foco.x, foco.z), rua = h < 6 ? 0.2 : h > 22 ? 0.4 : 1, cheias = {};
     for (const a of this.andam) if (a.loja !== null) cheias[a.loja] = (cheias[a.loja] || 0) + 1;
     const vaga = id => { const v = predios.v[id]; return v?.in && v.f.gente && (cheias[id] || 0) < 3 + v.f.nivel * 2 && this.abre(v.f.tipo, h) ? v : null; };
