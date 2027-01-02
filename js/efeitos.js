@@ -25,11 +25,11 @@ const JUNTA = `varying vec2 vUv;uniform sampler2D tC,tA;${POS}uniform mat4 uCW,u
 float caustica(vec2 p,float l){float a=textureLod(uRuido,p*.085+vec2(uT*.011,uT*.007),l).g,b=textureLod(uRuido,p*.10-vec2(uT*.009,-uT*.012),l).b;return pow(1.-abs(a-b),11.);}
 // embaixo d'água: a distância come o vermelho primeiro, a luz dança no fundo e desce em feixes
 vec3 submerso(vec3 c,vec3 w,float z){vec3 o=uCW[3].xyz,d=w-o;float L=length(d);d/=L;if(z>=1.)L=400.;vec3 s=vec3(uSol.x,max(uSol.y,.25),uSol.z);float dia=smoothstep(.0,.2,uSol.y),pro=max(uAg-w.y,0.);
- vec3 amb=texture2D(uLut,vec2(.5,.7)).rgb,luz=uLuzSol*dia*.42+amb*1.25+vec3(.004,.008,.012);
+ vec3 amb=texture2D(uLut,vec2(.5,.7)).rgb,luz=uLuzSol*dia*.34+amb*1.2+vec3(.004,.008,.012);
  if(z<1.&&pro>.1){vec3 n=normalize(cross(dFdx(w),dFdy(w)));c*=exp(-pro*vec3(.045,.022,.018))*(1.+dia*1.7*caustica(w.xz+s.xz/s.y*pro,1.5+L*.06)*smoothstep(.12,.05,(length(dFdx(w))+length(dFdy(w)))/L)*abs(n.y)*exp(-pro*.07)*smoothstep(.1,.8,pro));}
  vec3 sr=normalize(vec3(uSol.x*.75,sqrt(max(1.-.5625*dot(uSol.xz,uSol.xz),.05)),uSol.z*.75));float gs=max(dot(d,sr),0.);
- vec3 agua=(mix(vec3(.004,.050,.115),vec3(.022,.270,.345),smoothstep(-.8,.9,d.y))+dia*(vec3(.03,.30,.32)*pow(gs,4.)+vec3(.35,.75,.72)*pow(gs,34.)))*exp(-max(uAg-o.y,0.)*vec3(.05,.022,.013));
- c=c*exp(-L*vec3(.045,.026,.018))+agua*luz*(1.-exp(-L*.040));
+ vec3 agua=(mix(vec3(.003,.040,.095),vec3(.016,.190,.240),smoothstep(-.8,.9,d.y))+dia*(vec3(.04,.36,.36)*pow(gs,4.)+vec3(.35,.75,.72)*pow(gs,34.)))*exp(-max(uAg-o.y,0.)*vec3(.034,.018,.011));
+ c=c*exp(-L*vec3(.030,.022,.016))+agua*luz*(1.-exp(-L*.040));
  float r=0.,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));for(int i=0;i<12;i++){float x=(float(i)+j)*1.5;if(x>L)break;vec3 m=o+d*x;float p=max(uAg-m.y,0.);if(m.y>uAg)break;r+=pow(texture2D(uRuido,(m.xz+s.xz/s.y*p)*.055+uT*.0045).g,7.)*exp(-x*.07-p*.06);}
  return c+vec3(.35,.85,.78)*luz*r*dia*.42*(.25+.75*gs*gs);}
 void main(){vec3 c;vec2 vUv=vUv;if(uSub>.5)vUv+=vec2(sin(vUv.y*17.+uT*1.3),cos(vUv.x*15.+uT*1.1))*.0016;vec2 a=texture2D(tA,vUv).rg;float z=texture2D(tP,vUv).r;

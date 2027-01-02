@@ -267,7 +267,7 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
   for (const k in geos) cena.add(geos[k].malha());
   cena.add(letreiros());
   const tp = new Geo(); { let a = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const b = [0.5 * (i / 5) ** 2, i * 1.55, 0]; tp.barra(a, b, 0.34 - i * 0.025, { c: 0x9c8f7c, m: M.madeira }); a = b; } }
-  mF.color.set(0x8fa866); const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); fr.frustumCulled = false; cena.add(fr, ...porSetor(tp.fim(), palm));
+  mF.color.set(0xb4c78c); const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); fr.frustumCulled = false; cena.add(fr, ...porSetor(tp.fim(), palm));
   // de perto, árvore inteira; de longe, três fotos dela cruzadas
   const { cheia, foto } = bosque(arvores, tex), tres = l => [0, 1, 2].map(k => l.filter((_, i) => i % 3 === k)); fora.lod = [];
   tres(longe).forEach((l, k) => { const o = copias(foto[k].geo, l, foto[k].mat); o.castShadow = false; o.frustumCulled = false; cena.add(o); });
