@@ -21,7 +21,7 @@ const ESTILOS = [M.janelas, M.tijanela, M.fita, M.vidro];
 export function andares(g, n, w, d, x, y, z, r, est, c, fundo = true) {
   if (est === 5) return condominio(g, n, w, d, x, y, z);
   const m = ESTILOS[est], h = est === 3 ? 3.4 : 3.3, alt = n * h, fx = { c: est === 1 ? 0xb9b1a0 : est === 3 ? 0x3b4245 : c, m: est === 3 ? M.metal : M.reboco }, lados = fundo ? [1, -1] : [1];
-  g.caixa(w, alt, d, x, y, z, { c: est === 3 ? pega([0x4b585e, 0x3f6f7d, 0x5d8f94, 0x6f8797, 0x8a7a66], r) : c, m, topo: teto });
+  g.caixa(w, alt, d, x, y, z, { c: est === 3 ? pega([0x4b585e, 0x506673, 0x6b8290, 0x7f929e, 0x8a7a66], r) : c, m, topo: teto });
   for (let k = est === 3 ? 2 : 1; k < n; k += est === 3 ? 3 : 1) g.caixa(w + 0.24, est === 2 ? 0.34 : 0.2, d + 0.24, x, y + k * h - 0.12, z, fx);
   if (est < 2) { const v = Math.max(1, Math.floor(w / 3.1)); for (const s of lados) for (let k = 0; k <= v; k += est ? 1 : 2) g.caixa(0.42, alt, 0.16, x - s * w / 2 + s * Math.min(w, k * 3.1), y, z + s * (d / 2 + 0.05), fx); }
   if (est === 0) { // sacadas
@@ -33,22 +33,39 @@ export function andares(g, n, w, d, x, y, z, r, est, c, fundo = true) {
   return alt;
 }
 
-// torre de varandas corridas: lajes brancas, guarda-corpo de vidro e pele verde-água
+// parede curva entre duas alturas em volta de um contorno arredondado, com normal suave; `topo` e `baixo` fecham as pontas
+const LADOS = 30;
+function anel(g, a, b, x, z, y, h, o, topo, baixo) {
+  const c = new T.Color(o.c), I = g.p.length / 3, P = []; let u = 0, px, pz;
+  for (let i = 0; i <= LADOS; i++) { const t = i / LADOS * Math.PI * 2, C = Math.cos(t), S = Math.sin(t), e = 0.62, X = Math.sign(C) * Math.abs(C) ** e * a, Z = Math.sign(S) * Math.abs(S) ** e * b, nx = Math.sign(C) * Math.abs(C) ** (2 - e) / a, nz = Math.sign(S) * Math.abs(S) ** (2 - e) / b, l = Math.hypot(nx, nz); if (i) u += Math.hypot(X - px, Z - pz); px = X; pz = Z; P.push([x + X, z + Z]); for (const v of [0, h]) { g.p.push(x + X, y + v, z + Z); g.n.push(nx / l, 0, nz / l); g.c.push(c.r, c.g, c.b); g.u.push(-u, v); g.m.push(o.m ?? 0); } }
+  for (let i = 0; i < LADOS; i++) { const k = I + i * 2; g.i.push(k, k + 1, k + 3, k, k + 3, k + 2); }
+  for (const [v, n, q] of [[h, 1, topo], [0, -1, baixo]]) { if (!q) continue; const K = g.p.length / 3, f = new T.Color(q.c); for (const [X, Z] of [[x, z], ...P]) { g.p.push(X, y + v, Z); g.n.push(0, n, 0); g.c.push(f.r, f.g, f.b); g.u.push(X, Z); g.m.push(q.m ?? 0); } for (let i = 1; i <= LADOS; i++) n > 0 ? g.i.push(K, K + i + 1, K + i) : g.i.push(K, K + i, K + i + 1); }
+}
+// torres de moradia da beira da baía: a de curvas, com peitoris claros que ondulam de andar em andar, e a de grade, com sacadas entre pilares
 function condominio(g, n, w, d, x, y, z) {
-  const h = 3.4, br = { c: 0xf2efe6, m: M.reboco }, gu = { c: 0xa9ccd0 };
-  g.caixa(w, n * h, d, x, y, z, { c: 0x5f9aa0, m: M.vidro, topo: teto }); for (const s of [-1, 1]) g.caixa(0.5, n * h + 2.4, d * 0.3, x + s * (w / 2 + 0.9), y, z, br);
-  for (let k = 0; k < n; k++) { const f = 1.1 + 0.75 * Math.abs(Math.sin(k * 0.42)); g.caixa(w + 1.4, 0.26, d + f * 2, x, y + k * h - 0.1, z, br); if (k) for (const s of [-1, 1]) g.caixa(w + 1.3, 0.95, 0.05, x, y + k * h + 0.16, z + s * (d / 2 + f - 0.06), gu); }
-  return n * h;
+  const s = Math.abs(Math.sin(x * 0.37 + z * 0.71)) * 9.7 % 1, h = 3.4, alt = n * h, vi = { c: s < 0.3 ? 0x4c5a60 : 0x586a74, m: M.vidro };
+  if (s < 0.55) {
+    const br = { c: s < 0.28 ? 0xd9d3c7 : 0xefebe2, m: M.reboco }, A = Math.min(w / 2, 12.9), B = d / 2 + 0.4, f = s * 20, on = (k, q) => 1 + 0.055 * Math.sin(k * 0.21 + f + q) + 0.03 * Math.sin(k * 0.47 + f * 2 + q);
+    for (let k = 0; k <= n; k++) { const e = k > n - 4 ? 1 - (k - n + 4) * 0.045 : 1, a = A * on(k, 0) * e, b = B * on(k, 1.9) * e; if (k < n) anel(g, a - 1.5, b - 1.5, x, z, y + k * h, h, vi); anel(g, a, b, x, z, y + k * h - 0.2, k === n ? 1.5 : 1.15, br, k === n ? teto : br, br); }
+    return alt;
+  }
+  const br = { c: [0xf1ede3, 0xe3ddd0, 0xe9e4dc][Math.floor(s * 97) % 3], m: M.reboco }, gu = { c: 0x93aab2, m: M.liso }, W = w - 1.6, D = d - 1.6, nx = Math.round(W / 5.4), nz = Math.round(D / 5.4);
+  g.caixa(W, alt, D, x, y, z, { ...vi, topo: teto });
+  for (let k = 0; k <= n; k++) { g.caixa(W + 2.6, 0.3, D + 2.6, x, y + k * h - 0.15, z, br); if (k < n) for (const t of [-1, 1]) { g.caixa(W + 2.5, 0.95, 0.06, x, y + k * h + 0.15, z + t * (D / 2 + 1.24), gu); g.caixa(0.06, 0.95, D + 2.5, x + t * (W / 2 + 1.24), y + k * h + 0.15, z, gu); } }
+  for (const t of [-1, 1]) { for (let i = 0; i <= nx; i++) g.caixa(i % nx ? 0.34 : 1.5, alt + (i % nx ? 0 : 2.6), 1.5, x - W / 2 + i * W / nx, y, z + t * (D / 2 + 0.62), br); for (let i = 1; i < nz; i++) g.caixa(1.5, alt, 0.34, x + t * (W / 2 + 0.62), y, z - D / 2 + i * D / nz, br); }
+  g.caixa(W * 0.34, alt + 4.2, D + 1.9, x, y, z, { c: br.c, m: M.fita, topo: teto }); // miolo fechado que corta a grade
+  return alt;
 }
 // torre da cidade; devolve o contorno do térreo para a colisão
 export function torre(g, x, z, r, fator, giro = 1) {
-  const w = 21 + r() * 7, d = 18 + r() * 6, est = fator > 1 && r() < 0.5 ? (r() < 0.55 ? 3 : 5) : Math.floor(r() * 6), n = 4 + Math.floor((fator > 1 ? 0.25 + 0.75 * r() : r()) * (est === 3 ? 36 : est === 5 ? 30 : est === 4 ? 18 : 12) * fator), c = est === 1 ? pega(TIJOLO, r) : pega(REBOCO, r), y = 4.7;
+  const w = 21 + r() * 7, d = 18 + r() * 6, est = fator > 1 && r() < 0.5 ? (r() < 0.42 ? 3 : 5) : Math.floor(r() * 6), n = 4 + Math.floor((fator > 1 ? 0.25 + 0.75 * r() : r()) * (est === 3 ? 36 : est === 5 ? 30 : est === 4 ? 18 : 12) * fator), c = est === 1 ? pega(TIJOLO, r) : pega(REBOCO, r), y = 4.7;
   g.caixa(30.6, 0.1, 27.6, x, 0.13, z, conc);
   // térreo de lojas com marquise e pilares
   g.caixa(w + 2.4, 4.2, d + 2.4, x, 0.2, z, { c: 0x4a4d4c, m: M.vitrine, topo: teto });
   for (const s of [-1, 1]) { for (let k = 0; k <= 4; k++) { const cx = x - w / 2 - 0.9 + k * (w + 1.8) / 4; g.caixa(0.7, 4.3, 0.7, cx, 0.2, z + s * (d / 2 + 1.1), { c: est === 1 ? 0xa79f8e : 0x6d6c67, m: M.reboco }); } }
   g.caixa(w + 3, 0.75, d + 3, x, 3.95, z, { c: pega([0x2a2d2e, 0x5b5a55, 0x7a3a28, 0x34506a, 0x8c8779], r), m: M.reboco, topo: teto }); g.caixa(w + 4.6, 0.14, d + 4.6, x, 3.82, z, { c: 0x55585a, m: M.metal });
   for (const s of [-1, 1]) for (const k of [-1, 1]) letreiro(LOJAS, r, x + k * w * 0.26, 4.33, z + s * (d / 2 + 1.53), s > 0 ? 0 : Math.PI, 5.2, 0.62); // nomes das lojas do térreo
+  if (est === 5) for (const s of [-1, 1]) { g.caixa(w + 2, 1.1, 0.9, x, 4.7, z + s * (d / 2 + 0.95), { c: 0x4c6a34, m: 16 }); g.caixa(0.9, 1.1, d, x + s * (w / 2 + 0.95), 4.7, z, { c: 0x4c6a34, m: 16 }); } // jardineira sobre as lojas
   let alt = 0, W = w, D = d;
   if (est === 4) { // recuos sucessivos, à moda dos anos 30
     for (const f of [1, 0.8, 0.58]) { const k = Math.max(2, Math.round(n / 3)); W = w * f; D = d * f; alt += andares(g, k, W, D, x, y + alt, z, r, 1, c); g.caixa(W + 0.7, 0.5, D + 0.7, x, y + alt - 0.3, z, { c: 0xbdb5a3, m: M.reboco, topo: teto }); }
@@ -59,7 +76,7 @@ export function torre(g, x, z, r, fator, giro = 1) {
   }
   if (est > 2 && est !== 4 && n > 14) { const ne = { c: pega(NEON, r), m: M.luz }, t = y + alt + 0.5; for (const s of [-1, 1]) { g.caixa(W + 0.4, 0.14, 0.14, x, t, z + s * (D / 2 + 0.15), ne); g.caixa(0.14, 0.14, D + 0.4, x + s * (W / 2 + 0.15), t, z, ne); } } // coroa acesa à noite
   cobertura(g, W, D, x, y + alt + 0.2, z, r, est === 3 ? 0x6d7477 : est === 5 ? 0xe9e5da : c);
-  return [x - w / 2 - 1.5, x + w / 2 + 1.5, z - d / 2 - 1.5, z + d / 2 + 1.5];
+  return [x - w / 2 - 1.5, x + w / 2 + 1.5, z - d / 2 - 1.5, z + d / 2 + 1.5, y + alt];
 }
 
 // hotel da avenida da praia: baixo, em cor clara, com faixas, quina de vidro, torre central e néon. A frente olha para o mar, em +x

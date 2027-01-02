@@ -17,10 +17,11 @@ function pintaFundo(X0, Z0, LARG, ALT, CEL, TOM) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const u = Math.min(nx - 1.001, x * TOM / CEL), v = Math.min(nz - 1.001, y * TOM / CEL), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * nx + i, l = F => (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + nx] * (1 - a) + F[k + nx + 1] * a) * b;
     const t = l(T), h = l(A), wx = X0 + x * TOM, wz = Z0 + y * TOM, gr = fbm(wx * 0.055 + 86, wz * 0.055 + 89); let p;
-    if (t < 0) { const f = suave(0, -150, t), q = Math.floor(f * 5) / 5 * 0.6 + f * 0.4; p = mis(mis([142, 208, 212], [52, 116, 152], q), mis([126, 150, 132], [84, 112, 104], f), suave(-740, -840, wx) * suave(-1900, -1300, wx) * suave(60, -160, wz)); } // raso mais claro
-    else {
-      const praia = wx > 1040 && wz < 30 ? 80 : 9, so = (A[k + 1] - A[k] + A[k + nx] - A[k]) * 4.5 / CEL; p = mis([200, 209, 180], [172, 190, 148], suave(-770, -900, wx) * suave(-1010, -880, wz));
-      p = mis([233, 218, 178], p, suave(praia * 0.8, praia * 1.1, t)); { const m = suave(0.5, 0.62, gr) * suave(praia, praia + 22, t); p = mis(p, [139, 168, 118], m * 0.7); } if (h > 2) p = mis(p, [142, 163, 124], suave(2, 90, h)).map(v => v - Math.max(-34, Math.min(34, so * 3)));
+    if (t < 0) { // mar em faixas: cada profundidade tem um azul, com a borda recortada
+      const f = t + (fbm(wx * 0.004 + 9, wz * 0.004 + 3) - 0.5) * 190 * suave(-30, -140, t) + (gr - 0.5) * 9, b = (a, c) => suave(a, a - 3 - 260 / 60, f) * (c ?? 1); p = mis([112, 190, 212], [80, 173, 204], b(-7)); p = mis(p, [58, 154, 190], b(-34)); p = mis(p, [46, 138, 172], b(-110)); p = mis(p, mis([92, 150, 158], [66, 124, 138], b(-10)), suave(-740, -840, wx) * suave(-1900, -1300, wx) * suave(60, -160, wz));
+    } else {
+      const praia = 9 + 71 * suave(1030, 1085, wx) * suave(40, -70, wz), so = (A[k + 1] - A[k] + A[k + nx] - A[k]) * 4.5 / CEL; p = mis([103, 156, 124], [88, 138, 104], suave(0.35, 0.65, fbm(wx * 0.006, wz * 0.006 + 7)));
+      p = mis(p, [70, 118, 84], suave(4, 120, h)); p = mis([208, 189, 139], p, suave(praia * 0.8, praia * 1.05, t)); const L = Math.max(-58, Math.min(46, so * 6 + (gr - 0.5) * 7 + (h > 1 ? 0 : (fbm(wx * 0.018 + 1.2, wz * 0.018) - fbm(wx * 0.018, wz * 0.018 + 1.2)) * 34))); p = p.map(v => v - L * 0.8);
     }
     const o = (y * W + x) * 4; d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = 255;
   }
@@ -68,30 +69,43 @@ export class Atlas {
   }
   // tudo que não muda, em linhas: nítido em qualquer zoom
   vias() {
-    if (this.pv) return this.pv; const ave = new Path2D(), ruas = new Path2D(), est = new Path2D(), qua = new Path2D(), ver = new Path2D(), pre = new Path2D();
+    if (this.pv) return this.pv; const ave = new Path2D(), ruas = new Path2D(), est = new Path2D(), qua = new Path2D(), ver = new Path2D(), via0 = new Path2D();
     NOS.forEach((n, a) => { for (const b of n.viz) { if (b < a || a >= TUNEL || b > TUNEL) continue; const o = NOS[b]; if (Math.abs(n.x - o.x) > 80 && b !== TUNEL) continue; const p = n.z === o.z ? ave : ruas; p.moveTo(n.x, n.z); p.lineTo(o.x, o.z); } });
     for (const { fina: p } of ESTRADAS) p.forEach(([x, z], i) => i ? est.lineTo(x, z) : est.moveTo(x, z));
-    for (let c = 0; c < XS.length - 1; c++) for (let r = 0; r < ZS.length - 1; r++) if (urbana(c, r)) { const t = quadra(c, r), X = XS[c] + 40, Z = ZS[r] - 40; (t === 'praca' ? ver : qua).rect(X - 34, Z - 31, 68, 62); if (t === 'orla') for (const b of [-20, 0, 20]) pre.rect(X - 14, Z + b - 8.5, 40, 17); else if (t === 'bolsa') pre.rect(X - 18, Z - 22, 36, 20); else if (t === 'forn') pre.rect(X - 28, Z - 10, 56, 30); else if (t !== 'praca') for (const a of [-15.5, 15.5]) for (const b of [-14, 14]) if (t === 'casas') for (const k of [-7.6, 7.6]) pre.rect(X + a + k - 5.5, Z + b - 5, 11, 10); else pre.rect(X + a - 13, Z + b - 10.5, 26, 21); }
-    return this.pv = { ave, ruas, est, qua, ver, pre };
+    for (let c = 0; c < XS.length - 1; c++) for (let r = 0; r < ZS.length - 1; r++) if (urbana(c, r)) { const t = quadra(c, r), X = XS[c] + 40, Z = ZS[r] - 40; (t === 'praca' ? ver : qua).rect(X - 34, Z - 31, 68, 62); via0.rect(X - 46, Z - 49, 92, 98); }
+    return this.pv = { ave, ruas, est, qua, ver, via0 };
+  }
+  // contorno de cada prédio de verdade: [x0, x1, z0, z1, altura, ponto comercial ou -1], de norte a sul
+  casario() {
+    if (this.cs) return this.cs; const vistos = new Set(), l = []; for (const q of Object.values(this.rua.cidade.sol)) for (const [a, b, c, d, h, y = 0] of q) { const k = [a, c].map(Math.round).join(); if (y || h < 3 || b - a < 3 || d - c < 3 || vistos.has(k)) continue; vistos.add(k); l.push([a, b, c, d, h, -1]); }
+    for (const o of LOTES) { const t = o.lz ? -1 : 1, z = o.z + t * 1.7; l.push([o.x - 13, o.x + 13, z - 10, z + 10, 7 + o.id % 3 * 3, o.id]); } return this.cs = l.sort((a, b) => a[3] - b[3]);
   }
   // desenha em g, com o centro da tela em v, e escala em pixels por metro
   desenha(g, W, H, v, giro, perto, dpr) {
-    this.fundo ??= [pintaFundo(...FORA, 20, 8), pintaFundo(X0, Z0, LARG, ALT, 5, 2)]; const j = this.jogo, p = this.rua.p, { ave, ruas, est, qua, ver, pre } = this.vias(), E = v.e * dpr, s = 1 / v.e, base = () => { g.setTransform(1, 0, 0, 1, W / 2, H / 2); g.rotate(giro); g.scale(E, E); g.translate(-v.x, -v.z); };
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#347498'; g.fillRect(0, 0, W, H); base(); g.imageSmoothingEnabled = true; if (!perto) g.drawImage(this.fundo[0], ...FORA); g.drawImage(this.fundo[1], X0, Z0, LARG, ALT); g.lineJoin = g.lineCap = 'round';
-    g.fillStyle = '#c9c6bc'; g.fillRect(-786, -41, 1172, 41); g.fillStyle = '#e2dfd6'; g.fill(qua); g.fillStyle = '#a9c48d'; g.fill(ver); if (v.e > 0.3) { g.save(); g.translate(3.5, 4); g.fillStyle = 'rgba(70,66,54,.28)'; g.fill(pre); g.restore(); g.fillStyle = '#d3cdbd'; g.fill(pre); g.lineWidth = 0.8; g.strokeStyle = '#b3ac9a'; g.stroke(pre); }
-    const via = (q, l, c) => { g.lineWidth = l; g.strokeStyle = c; g.stroke(q); }, min = perto ? 0 : 2.2 * s; via(est, Math.max(24, min * 2), '#8f8a7c'); via(ruas, Math.max(12, min), '#fbfaf6'); via(ave, Math.max(18, min * 1.5), '#fbfaf6'); via(est, Math.max(18, min * 1.5), '#f6dd96');
-    if (v.e > 0.4) for (const l of LOTES) { const d = j.bolsa.donoDe(l.id), q = j.e.lotes[l.id]; g.fillStyle = q ? '#9c331b' : d ? hex(EMPRESAS[d].cor) : '#ffffff'; g.fillRect(l.x - 13, l.z - 10.5, 26, 21); if (!q && !d) { g.strokeStyle = '#8a877d'; g.lineWidth = 1.4; g.strokeRect(l.x - 12.3, l.z - 9.8, 24.6, 19.6); } }
+    this.fundo ??= [pintaFundo(...FORA, 20, 8), pintaFundo(X0, Z0, LARG, ALT, 5, 2)]; const j = this.jogo, p = this.rua.p, { ave, ruas, est, qua, ver, via0 } = this.vias(), E = v.e * dpr, s = 1 / v.e, base = () => { g.setTransform(1, 0, 0, 1, W / 2, H / 2); g.rotate(giro); g.scale(E, E); g.translate(-v.x, -v.z); };
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2e8aac'; g.fillRect(0, 0, W, H); base(); g.imageSmoothingEnabled = true; if (!perto) g.drawImage(this.fundo[0], ...FORA); g.drawImage(this.fundo[1], X0, Z0, LARG, ALT); g.lineJoin = g.lineCap = 'round';
+    g.fillStyle = '#b3b4bd'; g.fillRect(-786, -41, 1172, 41); g.fillStyle = '#a3a5b0'; g.fill(via0); g.fillStyle = '#b1b3bd'; g.fill(qua); g.fillStyle = '#6fa282'; g.fill(ver);
+    const via = (q, l, c) => { g.lineWidth = l; g.strokeStyle = c; g.stroke(q); }, min = perto ? 0 : 2.2 * s; via(est, Math.max(25, min * 2.1), '#a9a78f'); via(ruas, Math.max(12, min), '#e6e5ea'); via(ave, Math.max(18, min * 1.5), '#e6e5ea'); via(est, Math.max(20, min * 1.6), '#ece4c2'); if (v.e > 0.35) { via(est, 7.5, '#cbbf92'); via(est, 5.7, '#ece4c2'); via(est, 0.9, '#cbbf92'); }
+    // prédios com volume, de norte a sul: sombra no chão, paredes do lado de cá e telhado erguido conforme a altura real
+    if (v.e > 0.24) { const R = Math.hypot(W, H) / E / 2 + 40, fino = v.e > 1.1; g.lineWidth = Math.max(0.35, 0.6 * s); for (const [a, b, c, d, h, lote] of this.casario()) {
+      if (Math.abs((a + b) / 2 - v.x) > R || Math.abs((c + d) / 2 - v.z) > R) continue; const k = Math.min(h, 90), x = k * 0.05, z = -k * 0.13, sb = Math.min(13, 1 + k * 0.17), q = lote >= 0 && j.e.lotes[lote], m = lote >= 0 && j.bolsa.donoDe(lote);
+      g.fillStyle = 'rgba(44,50,74,.26)'; g.beginPath(); g.moveTo(b, c); g.lineTo(b + sb, c + sb * 0.7); g.lineTo(b + sb, d + sb * 0.7); g.lineTo(a + sb, d + sb * 0.7); g.lineTo(a, d); g.lineTo(b, d); g.closePath(); g.fill();
+      g.fillStyle = q ? '#7d2a18' : '#7782a0'; g.beginPath(); g.moveTo(a, d); g.lineTo(b, d); g.lineTo(b + x, d + z); g.lineTo(a + x, d + z); g.closePath(); g.fill(); g.fillStyle = q ? '#93341f' : '#8c97b3'; g.beginPath(); g.moveTo(a, c); g.lineTo(a, d); g.lineTo(a + x, d + z); g.lineTo(a + x, c + z); g.closePath(); g.fill();
+      g.fillStyle = q ? '#c04a30' : lote >= 0 && !m ? '#e3e7f0' : k > 40 ? '#c3cce0' : '#aeb9d1'; g.fillRect(a + x, c + z, b - a, d - c);
+      if (m) { g.fillStyle = hex(EMPRESAS[m].cor); g.fillRect(a + x + 2.5, c + z + 2.5, b - a - 5, d - c - 5); }
+      if (fino) { g.strokeStyle = 'rgba(70,80,108,.5)'; g.strokeRect(a + x + 1, c + z + 1, b - a - 2, d - c - 2); if (k > 9 && lote < 0) { const w = b - a, l = d - c, r = (a * 7 + c * 13) % 5 / 5; g.fillStyle = '#7e89a6'; g.fillRect(a + x + w * (0.25 + r * 0.3) + 0.7, c + z + l * 0.3 + 0.7, w * 0.22, l * 0.24); g.fillStyle = '#d5dcea'; g.fillRect(a + x + w * (0.25 + r * 0.3), c + z + l * 0.3, w * 0.22, l * 0.24); } }
+    } }
     if (this.rota) { g.beginPath(); this.rota.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.lineWidth = Math.max(9, 7 * s); g.strokeStyle = '#ffffff'; g.stroke(); g.lineWidth = Math.max(6, 4.5 * s); g.strokeStyle = '#d1387f'; g.stroke(); }
     // daqui em diante, tamanho fixo na tela e sempre de pé
     const na = (x, z) => { const a = (x - v.x) * E, b = (z - v.z) * E, c = Math.cos(giro), n = Math.sin(giro); return [W / 2 + a * c - b * n, H / 2 + a * n + b * c]; }, borda = (q, m) => { if (!perto) return q; const dx = q[0] - W / 2, dy = q[1] - H / 2, k = Math.max(Math.abs(dx) / (W / 2 - m), Math.abs(dy) / (H / 2 - m)); return k > 1 ? [W / 2 + dx / k, H / 2 + dy / k] : q; };
-    const texto = (t, x, y, tam, cor) => { g.font = `600 ${tam * dpr}px Sofia`; g.textAlign = 'center'; g.lineWidth = 3.5 * dpr; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeText(t, x, y); g.fillStyle = cor; g.fillText(t, x, y); }; g.setTransform(1, 0, 0, 1, 0, 0);
+    const texto = (t, x, y, tam, cor) => { g.font = `600 ${tam * dpr}px Sofia`; g.textAlign = 'center'; g.lineWidth = 3.5 * dpr; g.strokeStyle = 'rgba(30,42,54,.72)'; g.strokeText(t, x, y); g.fillStyle = cor; g.fillText(t, x, y); }; g.setTransform(1, 0, 0, 1, 0, 0);
     // onde os marcadores se encostam, o mais importante fica com o símbolo e os outros viram pontos
     const COR = { loja: '#9c331b', carro: '#1f5fae', jet: '#17707c', venda: '#6a6455' }, ORDEM = ['casa', 'carro', 'loja', 'bolsa', 'atacado', 'porto', 'farol', 'jet', 'venda'], pinos = [];
     for (const [k, x, z] of this.lugares().sort((a, b) => ORDEM.indexOf(a[0]) - ORDEM.indexOf(b[0]))) {
       const q = na(x, z), [a, b] = k === 'casa' || k === 'carro' ? borda(q, 24) : q; if (a < 0 || b < 0 || a > W || b > H) continue; const perdido = d => pinos.some(p => Math.hypot(p[1] - a, p[2] - b) < (p[4] ? d : 10) * dpr);
       if (!perdido(15)) pinos.push([k, a, b, COR[k] || '#1a1c1b', !(perdido(28) || v.e < 0.75 && (k === 'jet' || k === 'venda'))]);
     }
-    if (!perto) { for (const [n, x, z] of BAIRROS) if (v.e < 1.6) { const [a, b] = na(x, z), t = v.e > 0.35 ? 17 : 14, l = n.length * t * 0.28 + 15, livre = y => !pinos.some(q => Math.abs(q[1] - a) < l * dpr && Math.abs(q[2] - y + 5 * dpr) < (q[4] ? 21 : 12) * dpr); texto(n, a, [0, -16, 20, -26, 32, -44, 50].map(d => b + d * dpr).find(livre) ?? b, t, '#3a3e39'); } if (v.e >= 1.6) for (const l of LOTES) { const [x, y] = na(l.x, l.z); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue; const d = j.bolsa.donoDe(l.id), n = d ? this.rua.predios.v[l.id]?.f?.nome : j.e.lotes[l.id] ? '' : 'Aluga-se'; if (n) texto(n, x, y + 4 * dpr, 12, '#1a1c1b'); } }
+    if (!perto) { for (const [n, x, z] of BAIRROS) if (v.e < 1.6) { const [a, b] = na(x, z), t = v.e > 0.35 ? 17 : 14, l = n.length * t * 0.28 + 15, livre = y => !pinos.some(q => Math.abs(q[1] - a) < l * dpr && Math.abs(q[2] - y + 5 * dpr) < (q[4] ? 21 : 12) * dpr); texto(n, a, [0, -16, 20, -26, 32, -44, 50].map(d => b + d * dpr).find(livre) ?? b, t, '#ffffff'); } if (v.e >= 1.6) for (const l of LOTES) { const [x, y] = na(l.x, l.z); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue; const d = j.bolsa.donoDe(l.id), n = d ? this.rua.predios.v[l.id]?.f?.nome : j.e.lotes[l.id] ? '' : 'Aluga-se'; if (n) texto(n, x, y + 4 * dpr, 12, '#ffffff'); } }
     for (const [k, a, b, cor, cheio] of pinos.reverse()) { g.setTransform(dpr, 0, 0, dpr, a, b); g.beginPath(); g.arc(0, 0, cheio ? 12 : 4.5, 0, TAU); g.fillStyle = cor; g.fill(); g.lineWidth = cheio ? 2 : 1.5; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 1.5; if (cheio) g.stroke(p2(k)); } g.setTransform(1, 0, 0, 1, 0, 0);
     if (this.destino) { const [a, b] = borda(na(this.destino.x, this.destino.z), 20); g.beginPath(); g.arc(a, b, 8 * dpr, 0, TAU); g.fillStyle = '#d1387f'; g.fill(); g.lineWidth = 3 * dpr; g.strokeStyle = '#fff'; g.stroke(); }
     const [a, b] = na(p.x, p.z); g.setTransform(dpr, 0, 0, dpr, a, b); g.rotate(giro - p.g); g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, 8.5); g.lineTo(-4, 0); g.lineTo(-8, -8.5); g.closePath(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#1a1c1b'; g.fill();

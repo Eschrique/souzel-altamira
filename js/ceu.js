@@ -28,8 +28,8 @@ C.fog_vertex = `{vec4 fp=vec4(transformed,1.);
 #endif
  vMundo=(modelMatrix*fp).xyz;}`;
 C.fog_pars_fragment = `varying vec3 vMundo;uniform float uFog;${CEU}${NUVEM}
-vec3 neblina(vec3 c,vec3 m){vec3 v=m-cameraPosition;float d=length(v);v/=d;float f=1.-exp(-pow(d*uFog,1.35)*exp(-max(m.y,0.)*.0022));
- return mix(c,corCeu(normalize(vec3(v.x,max(v.y,.02),v.z))),f);}`;
+vec3 neblina(vec3 c,vec3 m){vec3 v=m-cameraPosition;float d=length(v);v/=d;float f=1.-exp(-.62*pow(d*uFog,1.35)*exp(-max(m.y,0.)*.0022));
+ return mix(c,corCeu(normalize(vec3(v.x,max(v.y,.02),v.z)))*mix(vec3(1.),vec3(.60,.84,1.12),exp(-d*.0007)),f);}`;
 C.fog_fragment = 'gl_FragColor.rgb=neblina(gl_FragColor.rgb,vMundo);';
 C.lights_fragment_begin = C.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );directLight.color*=sombraNuvem(vMundo);');
 // sombra suave: a penumbra cresce com a distância entre o objeto e o que faz sombra

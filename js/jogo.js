@@ -36,7 +36,7 @@ function progresso(v, t) { $('cargaB').style.transform = `scaleX(${v})`; if (t) 
 async function inicia() {
   const R = new T.WebGLRenderer({ canvas: $('tela'), antialias: false, powerPreference: 'high-performance' });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.NoToneMapping; R.setClearColor(0, 0); R.info.autoReset = false;
-  let feito = 0; const nomes = ['capim', 'terra', 'folhas', 'onda_n', 'ruido', 'mata', 'ramo', 'casca', 'casca_n', 'arvore_longe'], total = nomes.length + 7, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
+  let feito = 0; const nomes = ['capim', 'terra', 'folhas', 'onda_n', 'ruido', 'mata', 'ramo', 'casca', 'casca_n', 'arvore_longe', 'recife', 'recife_n'], total = nomes.length + 7, anda = x => (progresso(++feito / total * 0.7), x), tex = {};
   const cena = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 3, 9000), ceu = new Ceu(R, cena, q);
   const L = new T.TextureLoader();
   const [modelos, { jet, ...barcos }, pessoas, arvores, objetos, loja] = await Promise.all([
@@ -49,7 +49,7 @@ async function inicia() {
   const salvo = le(guarda.le(CHAVE)), antigo = salvo || guarda.le('imperio-herdado') ? 0 : herda(guarda.le('imperio-v1')), jogo = new Jogo(salvo);
   if (antigo) { jogo.e.caixa += antigo; guarda.poe('imperio-herdado', '1'); jogo.avisa(`A cidade é outra. Seu jogo anterior virou ${reais(antigo)} em caixa`, 'bom'); }
   await progresso(0.8, 'Chamando os moradores');
-  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos, barcos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q), jets = new Jets(cena, jet), fundo = new Fundo(cena, q);
+  const cidade = Object.assign(monta(cena, tex, q, arvores, objetos, barcos), { loja }), agua = new Agua(cena, tex.onda_n, q), predios = new Predios(cena, cidade), veic = new Veiculos(cena, modelos, cidade, q), rua = new Rua(cena, jogo, cidade, predios, veic, pessoas, q), ef = new Efeitos(R, q), jets = new Jets(cena, jet), fundo = new Fundo(cena, q, tex);
   agua.esconde.push(...rua.povo.malhas, veic.farol, ...veic.tipos, ...veic.medios, ...veic.longe, cidade.pocas, predios.marca);
   predios.atualiza(jogo);
 
@@ -132,7 +132,7 @@ async function inicia() {
   let molha = true; // o primeiro quadro é embaixo d'água, atrás da tela de carga: prepara os materiais do mergulho
   const desenha = dt => {
     t += dt; U.uT.value = t; poeCam(dt);
-    ceu.hora(horaFixa ?? jogo.hora); const r = mapa ? Math.min(520, Math.max(70, C.d * 0.95)) : 62; const { x: cX, y: cY, z: cZ } = cam.position, ag = !mapa && cY < 1.5 && terra(cX, cZ) < 2 ? onda(cX, cZ, t) : -99, sub = molha || cY < ag; ef.sub = sub ? ag : undefined; agua.teto.visible = sub; agua.m.visible = !sub; agua.u.uAqui.value.set(cX, cZ); fundo.atualiza(sub, cam, t, rua.p); ceu.segue(foco, Math.pow(1.25, Math.ceil(Math.log(r) / Math.log(1.25))));
+    ceu.hora(horaFixa ?? jogo.hora); const r = mapa ? Math.min(520, Math.max(70, C.d * 0.95)) : 62; const { x: cX, y: cY, z: cZ } = cam.position, ag = !mapa && cY < 1.5 && terra(cX, cZ) < 2 ? onda(cX, cZ, t) : -99, sub = molha || cY < ag; ef.sub = sub ? ag : undefined; agua.teto.visible = sub; agua.m.visible = !sub; agua.u.uAqui.value.set(cX, cZ); fundo.atualiza(sub, cam, t, rua.p); rua.pedras = fundo.pedras; rua.ator.molhado(sub || mapa ? 0 : rua.nado, rua.nivel); ceu.segue(foco, Math.pow(1.25, Math.ceil(Math.log(r) / Math.log(1.25))));
     cidade.atualiza(cam, t); jets.atualiza(jogo.e.jet?.x !== undefined && jogo.e.jet, t, cam); for (const g of rua.gotas.splice(0)) agua.respinga(...g); agua.mexe(R, dt, mapa ? foco : rua.p, rua.corpos()); predios.perto(cam); ceu.nuvens(false); veic.meuCarro(jogo.e.carro); veic.atualiza(jogo, t, dt * Math.max(ui.vel, ui.vel ? 1 : 0), mapa ? foco : rua.p, mapa ? Math.max(260, C.d * 1.5) : 420, rua.dirige ? jogo.e.carro : null, cam); R.info.reset();
     R.shadowMap.needsUpdate = true; R.shadowMap.autoUpdate = true;
     if (mapa || terra(rua.p.x, rua.p.z) < 190) agua.reflete(R, cena, cam); ef.pinta(cena, cam, ceu, dt);

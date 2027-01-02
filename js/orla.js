@@ -1,6 +1,8 @@
 // O que dá vida à beira d'água: barracas, postos de salva-vidas, barcos e farol
 import * as T from './vendor/three.module.min.js';
-import { Geo, M } from './geo.js';
+import { Geo, M, copias } from './geo.js';
+import { gancho } from './ceu.js';
+import { navega, onda } from './mar.js';
 import { NIVEL, PIERES, terra, distEstrada } from './mapa.js';
 
 const br = { c: 0xeae6da, m: M.liso }, pau = { c: 0x7a5a3a, m: M.madeira };
@@ -65,4 +67,25 @@ export function barcos(r, modelos) {
   const g = [...Object.values(modelos).map(d => d.lods.map(l => l.translate(0, 0.1, 0))), [veleiro()], [iate()]], l = g.map(() => []), cor = [0xeae6da, 0xb9402c, 0x24506e, 0x2f7f78, 0xe0b04a, 0x14181c]; let n = 0;
   for (let i = 0; i < 1500 && n < 95; i++) { const x = 380 + r() * 900, z = -1050 + r() * 1850, t = terra(x, z), k = r() < 0.72 ? Math.floor(r() * 4) : r() < 0.6 ? 4 : 5; if (t > -11 - Math.max(0, k - 3) * 4 || t < -120 || distEstrada(x, z) < 32 || PIERES.some(p => Math.hypot(p.px - x, p.pz - z) < 45)) continue; n++; l[k].push([x, NIVEL - 0.1, z, r() * 6.283, cor[Math.floor(r() * 6)]]); }
   return g.map(([a, b = a], k) => [a, b, l[k]]);
+}
+
+// lanchas que dão voltas pela baía e deixam esteira. Cada uma ocupa um lugar em `cascos`, e o jet ski bate nela
+const PASSOS = 26;
+export function lanchas(cena, r, geo, mat, cascos) {
+  const l = []; for (let i = 0; i < 900 && l.length < 8; i++) { const v = { x: 420 + r() * 900, z: -980 + r() * 1700, a: 45 + r() * 130, b: 30 + r() * 90, g: r() * 3, v: 9 + r() * 6, f: r() * 6, c: [0, 0, 0, 3, 1.2] }; v.w = v.v / Math.max(v.a, v.b); v.em = f => { const q = Math.cos(f) * v.a, s = Math.sin(f) * v.b, C = Math.cos(v.g), S = Math.sin(v.g); return [v.x + q * C - s * S, v.z + q * S + s * C]; }; let ok = true; for (let k = 0; k < 60 && ok; k++) ok = navega(...v.em(k / 60 * Math.PI * 2)); if (ok) { l.push(v); cascos.push(v.c); } }
+  if (!l.length) return () => {};
+  const o = copias(geo, l.map((_, i) => [0, 0, 0, 0, [0xeae6da, 0x24506e, 0xb9402c, 0x14181c][i % 4]]), mat); o.frustumCulled = false; cena.add(o);
+  const n = l.length * (PASSOS + 1) * 2, P = new Float32Array(n * 3), U = new Float32Array(n * 2), I = []; l.forEach((_, j) => { for (let i = 0; i <= PASSOS; i++) { const k = (j * (PASSOS + 1) + i) * 2; U.set([0, i / PASSOS, 1, i / PASSOS], k * 2); if (i < PASSOS) I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(I);
+  const m = new T.MeshStandardMaterial({ color: 0xe6ecec, roughness: 0.9, transparent: true, depthWrite: false, side: T.DoubleSide }); m.defines = { USE_UV: '' };
+  gancho(m, 'esteira', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRuido;').replace('#include <color_fragment>', `{float s=abs(vUv.x*2.-1.),a=vUv.y,n=texture2D(uRuido,vMundo.xz*.09).r*.6+texture2D(uRuido,vMundo.xz*.31).g*.4;float borda=smoothstep(.55,.85,s)*smoothstep(1.,.9,s),meio=smoothstep(.45,.1,s);diffuseColor.a=clamp((borda*1.2+meio*(1.5-a))*smoothstep(.25+a*.22,.50+a*.2,n+.25*(1.-a)),0.,1.)*pow(1.-a,.8)*smoothstep(0.,.02,a);}`); });
+  const e = new T.Mesh(g, m); e.frustumCulled = false; cena.add(e); const O = new T.Object3D(); O.rotation.order = 'YZX';
+  return t => {
+    l.forEach((v, j) => {
+      const f = v.f + t * v.w, [x, z] = v.em(f), [x2, z2] = v.em(f + 0.01), [x0, z0] = v.em(f - 0.05), G = Math.atan2(-(z2 - z), x2 - x), y = onda(x, z, t), giro = Math.sin(Math.atan2(z2 - z, x2 - x) - Math.atan2(z - z0, x - x0));
+      O.position.set(x, y + 0.05, z); O.rotation.set(-giro * 2, G, 0.07 + 0.02 * Math.sin(t * 1.7 + j)); O.updateMatrix(); o.setMatrixAt(j, O.matrix); v.c[0] = x; v.c[1] = z; v.c[2] = G;
+      for (let i = 0; i <= PASSOS; i++) { const u = i / PASSOS, q = f - v.w * (0.1 + 5.5 * u), [a, b] = v.em(q), [a2, b2] = v.em(q + 0.01), d = Math.hypot(a2 - a, b2 - b) || 1, w = 0.9 + 7.5 * u ** 0.8; for (const s of [0, 1]) { const k = ((j * (PASSOS + 1) + i) * 2 + s) * 3, h = s * 2 - 1, X = a - (b2 - b) / d * w * h, Z = b + (a2 - a) / d * w * h; P[k] = X; P[k + 1] = onda(X, Z, t) + 0.14; P[k + 2] = Z; } }
+    });
+    o.instanceMatrix.needsUpdate = g.attributes.position.needsUpdate = true;
+  };
 }

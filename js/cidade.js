@@ -7,9 +7,10 @@ import { onda } from './mar.js';
 import { poeCasa, COMUNS } from './casas.js';
 import { XS, ZS, MX, MZ, CAIS, LOTES, BERCOS, FORNECEDOR, CENTRO, CASA, CASAS, ESTRADAS, quadra, urbana } from './malha.js';
 import { NIVEL, TABUA, PIERES, PILARES, ILHAS, FAROL, altura, terra, distCidade, distEstrada, fbm } from './mapa.js';
-import { barcos, farol, guardaSol, salvaVidas } from './orla.js';
+import { barcos, lanchas, farol, guardaSol, salvaVidas } from './orla.js';
 import { bosque } from './arvores.js';
 import { MATERIAL } from './materiais.js';
+import { COSTA, mapaTerra } from './agua.js';
 
 const NC = XS.length - 1, NL = ZS.length - 1;
 export const dado = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -18,9 +19,10 @@ export const dado = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 function chao(tex, tipo) {
   return gancho(new T.MeshStandardMaterial({ roughness: 0.95 }), 'chao' + tipo, sh => {
     if (tipo === 2) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aE;varying vec2 vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=aE;');
+    if (!tipo) sh.uniforms.uTerra = { value: mapaTerra() };
     for (const k of ['capim', 'terra', 'mata']) sh.uniforms['t_' + k] = { value: tex[k] };
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D t_capim,t_terra,t_mata,uRuido;float gR;vec3 gN;${tipo === 2 ? 'varying vec2 vE;' : ''}
+uniform sampler2D t_capim,t_terra,t_mata,uRuido;float gR;vec3 gN;${tipo === 2 ? 'varying vec2 vE;' : tipo ? '' : COSTA}
 ${MATERIAL}
 float ln(float d,float m,float w){return 1.-smoothstep(m-w,m+w,d);}`)
       .replace('#include <color_fragment>', `
@@ -30,7 +32,8 @@ float ln(float d,float m,float w){return 1.-smoothstep(m-w,m+w,d);}`)
  vec3 gr=mix(texture2D(t_capim,p*.11).rgb,texture2D(t_capim,p*.023).rgb,.45);gr*=mix(vec3(.80,.86,.62),vec3(1.12,1.08,.80),r1.r*.6+r2.g*.4);
  vec3 mt=mix(vec3(.030,.052,.018),vec3(.062,.085,.028),r2.r*.7+r1.b*.3);float dist=length(vMundo-cameraPosition);
  float alto=smoothstep(4.,16.,vMundo.y);vec3 c=mix(gr,mt,alto*(.55+.45*smoothstep(300.,900.,dist)));c=mix(c,vec3(.20,.17,.14)*(.6+.8*r2.b),smoothstep(.34,.55,ing+(r2.g-.5)*.25));
- float praia=smoothstep(-.09,-.26,vMundo.y+(r2.r-.5)*.16);vec3 ar=vec3(.62,.53,.39)*(.80+.35*texture2D(t_terra,p*.2).r+.12*r2.g);ar*=mix(.55,1.,smoothstep(-1.75,-.7,vMundo.y));{float br=smoothstep(-740.,-850.,p.x)*step(-1000.,p.y);ar=mix(ar,vec3(.115,.105,.055)*(.7+.7*r2.g)+vec3(.02,.035,.0)*r1.r,br);praia*=mix(1.,.85,br);}c=mix(c,ar,praia);gR=mix(gR,.35,praia*smoothstep(-1.,-1.6,vMundo.y));
+ // onde a areia vira grama sai da distância até a água, não da malha, que deixaria dentes de serra
+ float yb=vMundo.y;${tipo ? '' : `if(p.y>${MZ - 12}.&&yb>${NIVEL})yb=min(0.,${NIVEL}*(1.+costa(p)/(24.+52.*smoothstep(1010.,1080.,p.x)*smoothstep(20.,-60.,p.y))));`}float praia=smoothstep(-.09,-.26,yb+(r2.r-.5)*.16);vec3 ar=vec3(.62,.53,.39)*(.80+.35*texture2D(t_terra,p*.2).r+.12*r2.g);ar*=mix(.55,1.,smoothstep(-1.75,-.7,vMundo.y));{float br=smoothstep(-740.,-850.,p.x)*step(-1000.,p.y);ar=mix(ar,vec3(.115,.105,.055)*(.7+.7*r2.g)+vec3(.02,.035,.0)*r1.r,br);praia*=mix(1.,.85,br);}c=mix(c,ar,praia);gR=mix(gR,.35,praia*smoothstep(-1.,-1.6,vMundo.y)*smoothstep(-3.2,-2.2,vMundo.y));
  // cidade
  const bool cid=${tipo > 0};float tun=${tipo === 1 ? '1.' : '0.'}*step(abs(p.x-40.),7.5)*step(p.y,${MZ - 8}.)*step(${MZ - 150}.,p.y);
  if(cid||tun>.5){float fx=mod(p.x+320.,80.)-40.,fz=mod(p.y+90.,80.)-40.,ax=abs(fx),az=abs(fz);if(p.y>-10.)az=99.;if(p.y>-41.)az=99.;if(tun>.5)az=99.;float lg=p.x;${tipo === 2 ? 'ax=99.;az=abs(vE.x);fz=vE.x;lg=vE.y;' : ''}
@@ -96,7 +99,7 @@ function pieres(g) {
 const paraGeo = g => { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(g.p, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); b.setAttribute('uv', new T.Float32BufferAttribute(g.u, 2)); b.setIndex(g.i); return b; };
 function frondes() {
   const g = { p: [], n: [], u: [], i: [] };
-  for (let k = 0; k < 13; k++) {
+  for (let k = 0; k < 18; k++) {
     const a = k * 2.4, L = 3.4 + (k % 3) * 0.4, ini = k < 4 ? 0.75 : 0.25, c = Math.cos(a), s = Math.sin(a), b = g.p.length / 3;
     for (let i = 0; i <= 5; i++) { const t = i / 5, d = L * t * (1 - 0.12 * t), y = L * (ini * t - (0.55 + ini * 0.5) * t * t); for (const l of [-1, 1]) { g.p.push(c * d - s * l * 0.75, y - Math.abs(l) * 0.12, s * d + c * l * 0.75); g.n.push(c * 0.25, 0.95, s * 0.25); g.u.push(0.752 + t * 0.245, 1 - (0.255 + l * 0.115)); } }
     for (let i = 0; i < 5; i++) { const q = b + i * 2; g.i.push(q, q + 1, q + 3, q, q + 3, q + 2); }
@@ -107,7 +110,8 @@ const folha = (tex, chave) => gancho(new T.MeshStandardMaterial({ map: tex.folha
   // luz atravessa a folha: um pouco do sol vem de trás, e o vento balança a copa
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{float f=instanceMatrix[3].x*.3+instanceMatrix[3].z*.2;transformed.xz+=vec2(sin(uT*1.3+f+position.y),cos(uT*1.1+f+position.x))*.045*max(position.y+1.,0.);}');
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
-    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.9,1.,.45)*reflectedLight.directDiffuse*.0+diffuseColor.rgb*vec3(.8,1.,.4)*directionalLights[0].color*.045*sombraNuvem(vMundo);');
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor=vec3(.012);material.specularF90=.06;') // sem isto a copa contra o sol fica branca
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.8,1.,.4)*directionalLights[0].color*.045*sombraNuvem(vMundo);');
 });
 
 export const CORES_CONT = [0x8e2f1c, 0x1d4a77, 0x2c6147, 0xb5651d, 0x7d8286, 0xc2bdb0, 0x5a2230, 0x24505c, 0x9c8a2e];
@@ -245,6 +249,8 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
   for (let z = -60; z > -930; z -= 11) palmeira(1093 + r() * 1.5, z, 1.15); for (let i = 0; i < 90; i++) palmeira(1098 + r() * 26, -20 - r() * 900); for (let z = -60; z > -930; z -= 13) palmeira(374 + r() * 12, z, 1.1);
   for (let z = -60; z > -850; z -= 15) palmeira(655 - r() * 14, z); for (const [a, b, u, v, ] of ILHAS) for (let i = 0; i < 26; i++) { const g = r() * 6.283, d = r() ** 0.5 * 0.86; palmeira(a + Math.cos(g) * u * d, b + Math.sin(g) * v * d); }
   for (let i = 0; i < 150; i++) palmeira(-1300 + r() * 520, -20 - r() * 900);
+  // jardim da orla: copas e palmeiras em grupos no gramado entre a cidade e a água
+  for (let i = 0, n = 0; i < 6000 && n < q.arvores * 0.3; i++) { const x = 330 + r() * 850, z = 90 - r() * 1090; if (fbm(x * 0.03, z * 0.03) < 0.4 || terra(x, z) < 16 || distCidade(x, z) < 5 || distEstrada(x, z) < 19 || altura(x, z) < -0.05 || x > 1085 || CASAS.some(c => Math.hypot(c.x - x, c.z - z) < 30)) continue; n++; if (r() < 0.45) palmeira(x, z, 1.1); else perto.push([x, altura(x, z), z, r() * 6, tom(), 0.5 + r() * 0.5]); }
   for (let x = -770; x <= 370; x += 16) if (Math.abs(((x + 800) % 80) - 40) > 9 && !BERCOS.some(b => Math.abs(b - x) < 20)) palm.push([x, 0.05, -39.4, r() * 6, null, 0.8 + r() * 0.25]);
   // a orla: barracas e postos na areia, casas nas ilhas, barcos na baía e farol
   const sol = [], posto = [], cores = [0xc8452f, 0xe0a63a, 0x2f7f8c, 0xe9e4d6, 0x3f6f4e, 0xd87a8a]; fora.banhistas = [];
@@ -256,17 +262,18 @@ export function monta(cena, tex, q, arvores, objetos, modelos) {
   for (const s of [-1, 1]) { for (const x of [482, 498, 514, 530, 546]) vila(x, -530 + s * 27, -s); for (const x of [655, 671, 687, 703]) vila(x, 583 + s * 27, -s); }
   { const [x, z] = FAROL, y = altura(x, z - 24); const f = farol().malha(); f.position.set(x, y - 0.1, z - 24); cena.add(f); barra(x - 3, x + 3, z - 27, z - 21, 30); }
   fora.cascos = []; fora.barcos = barcos(r, modelos).flatMap(([a, b, l]) => { a.computeBoundingBox(); const m = a.boundingBox; for (const [x, , z, g] of l) fora.cascos.push([x, z, g, (m.max.x - m.min.x) / 2 - 1, (m.max.z - m.min.z) / 2 - 0.2]); const A = porSetor(a, l, lataria(), 160); return a === b ? (cena.add(...A), []) : porSetor(b, l, lataria(), 160).map((o, i) => (cena.add(A[i], o), [A[i], o])); });
+  const passeio = lanchas(cena, r, Object.values(modelos)[0].lods[0], lataria(), fora.cascos);
   { const G = new Geo(); pieres(G); cena.add(G.malha()); }
   for (const k in geos) cena.add(geos[k].malha());
   cena.add(letreiros());
-  const tp = new Geo(); { let a = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const b = [0.5 * (i / 5) ** 2, i * 1.55, 0]; tp.barra(a, b, 0.34 - i * 0.025, { c: 0x6b5a47, m: M.madeira }); a = b; } }
-  const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); fr.frustumCulled = false; cena.add(fr, ...porSetor(tp.fim(), palm));
+  const tp = new Geo(); { let a = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const b = [0.5 * (i / 5) ** 2, i * 1.55, 0]; tp.barra(a, b, 0.34 - i * 0.025, { c: 0x9c8f7c, m: M.madeira }); a = b; } }
+  mF.color.set(0x8fa866); const fr = copias(frondes().translate(0.5, 7.7, 0), palm, mF); fr.frustumCulled = false; cena.add(fr, ...porSetor(tp.fim(), palm));
   // de perto, árvore inteira; de longe, três fotos dela cruzadas
   const { cheia, foto } = bosque(arvores, tex), tres = l => [0, 1, 2].map(k => l.filter((_, i) => i % 3 === k)); fora.lod = [];
   tres(longe).forEach((l, k) => { const o = copias(foto[k].geo, l, foto[k].mat); o.castShadow = false; o.frustumCulled = false; cena.add(o); });
   tres(perto).forEach((l, k) => { const [A, B] = cheia[k].map(([g, m]) => porSetor(g, l, m, 120)), D = porSetor(foto[k].geo, l, foto[k].mat, 120); D.forEach(o => o.castShadow = false); cena.add(...A, ...B, ...D); A.forEach((a, i) => fora.lod.push([a, B[i], D[i], a.boundingSphere])); });
   const bM = new T.Matrix4(), bO = new T.Object3D(); bO.rotation.order = 'YZX';
-  fora.atualiza = (cam, t) => { for (const par of fora.barcos) for (const o of par) if (o.visible && cam.position.distanceTo(o.boundingSphere.center) < o.boundingSphere.radius + 220) { o.base ??= o.instanceMatrix.array.slice(); for (let i = 0; i < o.count; i++) { bM.fromArray(o.base, i * 16); const x = o.base[i * 16 + 12], z = o.base[i * 16 + 14], c = o.base[i * 16], s = o.base[i * 16 + 2], h = [[c * 4, s * 4], [-c * 4, -s * 4], [-s * 1.5, c * 1.5], [s * 1.5, -c * 1.5]].map(([a, b]) => onda(x + a, z + b, t)); bO.position.set(x, (h[0] + h[1] + h[2] + h[3]) / 4 - 0.1, z); bO.rotation.set(Math.atan2(h[3] - h[2], 3), Math.atan2(-s, c), Math.atan2(h[0] - h[1], 8)); bO.updateMatrix(); o.setMatrixAt(i, bO.matrix); } o.instanceMatrix.needsUpdate = true; }
+  fora.atualiza = (cam, t) => { passeio(t); for (const par of fora.barcos) for (const o of par) if (o.visible && cam.position.distanceTo(o.boundingSphere.center) < o.boundingSphere.radius + 220) { o.base ??= o.instanceMatrix.array.slice(); for (let i = 0; i < o.count; i++) { bM.fromArray(o.base, i * 16); const x = o.base[i * 16 + 12], z = o.base[i * 16 + 14], c = o.base[i * 16], s = o.base[i * 16 + 2], h = [[c * 4, s * 4], [-c * 4, -s * 4], [-s * 1.5, c * 1.5], [s * 1.5, -c * 1.5]].map(([a, b]) => onda(x + a, z + b, t)); bO.position.set(x, (h[0] + h[1] + h[2] + h[3]) / 4 - 0.1, z); bO.rotation.set(Math.atan2(h[3] - h[2], 3), Math.atan2(-s, c), Math.atan2(h[0] - h[1], 8)); bO.updateMatrix(); o.setMatrixAt(i, bO.matrix); } o.instanceMatrix.needsUpdate = true; }
     for (const [a, b] of fora.barcos) { a.visible = cam.position.distanceTo(b.boundingSphere.center) < b.boundingSphere.radius + 40; b.visible = !a.visible; } for (const o of fora.miudos) o.visible = cam.position.distanceTo(o.boundingSphere.center) < o.boundingSphere.radius + 35; for (const [a, b, d, e] of fora.lod) { const p = cam.position.distanceTo(e.center) < e.radius + q.bosque; a.visible = b.visible = p; d.visible = !p; } };
   return fora;
 }

@@ -22,20 +22,22 @@ void main(){float z=texture2D(tP,vUv).r;vec3 p=pv(vUv);float j=fract(52.9829189*
 const BORRA = `varying vec2 vUv;uniform sampler2D tA;uniform vec2 uPx;void main(){vec4 c=texture2D(tA,vUv);vec2 s=c.rg;float w=1.;
  for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){if(x==0&&y==0)continue;vec4 a=texture2D(tA,vUv+vec2(x,y)*uPx);float k=exp(-abs(a.b-c.b)/(c.b*.02+.1));s+=a.rg*k;w+=k;}gl_FragColor=vec4(s/w,c.b,1.);}`;
 const JUNTA = `varying vec2 vUv;uniform sampler2D tC,tA;${POS}uniform mat4 uCW,uAnt;uniform vec3 uCorV,uSol,uLuzSol;uniform float uMov,uSub,uAg,uT;uniform sampler2D uRuido,uLut;
-float caustica(vec2 p,float l){float a=textureLod(uRuido,p*.085+vec2(uT*.011,uT*.007),l).g,b=textureLod(uRuido,p*.10-vec2(uT*.009,-uT*.012),l).b;return pow(1.-abs(a-b),16.);}
+float caustica(vec2 p,float l){float a=textureLod(uRuido,p*.085+vec2(uT*.011,uT*.007),l).g,b=textureLod(uRuido,p*.10-vec2(uT*.009,-uT*.012),l).b;return pow(1.-abs(a-b),11.);}
 // embaixo d'água: a distância come o vermelho primeiro, a luz dança no fundo e desce em feixes
 vec3 submerso(vec3 c,vec3 w,float z){vec3 o=uCW[3].xyz,d=w-o;float L=length(d);d/=L;if(z>=1.)L=400.;vec3 s=vec3(uSol.x,max(uSol.y,.25),uSol.z);float dia=smoothstep(.0,.2,uSol.y),pro=max(uAg-w.y,0.);
- vec3 amb=texture2D(uLut,vec2(.5,.7)).rgb,luz=uLuzSol*dia*.30+amb*.9+vec3(.004,.008,.012);
- if(z<1.&&pro>.1){vec3 n=normalize(cross(dFdx(w),dFdy(w)));c*=exp(-pro*vec3(.10,.03,.026))*(1.+dia*2.4*caustica(w.xz+s.xz/s.y*pro,1.5+L*.06)*smoothstep(.12,.05,(length(dFdx(w))+length(dFdy(w)))/L)*abs(n.y)*exp(-pro*.07)*smoothstep(.1,.8,pro));}
- vec3 agua=mix(vec3(.006,.060,.095),vec3(.055,.34,.36),smoothstep(-.75,.95,d.y))*exp(-max(uAg-o.y,0.)*vec3(.09,.035,.025));
- c=c*exp(-L*vec3(.075,.034,.030))+agua*luz*(1.-exp(-L*.058));
- float r=0.,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));for(int i=0;i<12;i++){float x=(float(i)+j)*1.5;if(x>L)break;vec3 m=o+d*x;float p=max(uAg-m.y,0.);if(m.y>uAg)break;r+=pow(texture2D(uRuido,(m.xz+s.xz/s.y*p)*.055+uT*.0045).g,5.)*exp(-x*.10-p*.10);}
- return c+vec3(.35,.85,.78)*luz*r*dia*.20*(.35+.65*pow(max(dot(d,normalize(s)),0.),2.));}
+ vec3 amb=texture2D(uLut,vec2(.5,.7)).rgb,luz=uLuzSol*dia*.42+amb*1.25+vec3(.004,.008,.012);
+ if(z<1.&&pro>.1){vec3 n=normalize(cross(dFdx(w),dFdy(w)));c*=exp(-pro*vec3(.045,.022,.018))*(1.+dia*1.7*caustica(w.xz+s.xz/s.y*pro,1.5+L*.06)*smoothstep(.12,.05,(length(dFdx(w))+length(dFdy(w)))/L)*abs(n.y)*exp(-pro*.07)*smoothstep(.1,.8,pro));}
+ vec3 sr=normalize(vec3(uSol.x*.75,sqrt(max(1.-.5625*dot(uSol.xz,uSol.xz),.05)),uSol.z*.75));float gs=max(dot(d,sr),0.);
+ vec3 agua=(mix(vec3(.004,.050,.115),vec3(.022,.270,.345),smoothstep(-.8,.9,d.y))+dia*(vec3(.03,.30,.32)*pow(gs,4.)+vec3(.35,.75,.72)*pow(gs,34.)))*exp(-max(uAg-o.y,0.)*vec3(.05,.022,.013));
+ c=c*exp(-L*vec3(.045,.026,.018))+agua*luz*(1.-exp(-L*.040));
+ float r=0.,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));for(int i=0;i<12;i++){float x=(float(i)+j)*1.5;if(x>L)break;vec3 m=o+d*x;float p=max(uAg-m.y,0.);if(m.y>uAg)break;r+=pow(texture2D(uRuido,(m.xz+s.xz/s.y*p)*.055+uT*.0045).g,7.)*exp(-x*.07-p*.06);}
+ return c+vec3(.35,.85,.78)*luz*r*dia*.42*(.25+.75*gs*gs);}
 void main(){vec3 c;vec2 vUv=vUv;if(uSub>.5)vUv+=vec2(sin(vUv.y*17.+uT*1.3),cos(vUv.x*15.+uT*1.1))*.0016;vec2 a=texture2D(tA,vUv).rg;float z=texture2D(tP,vUv).r;
  // para onde este ponto estava no quadro anterior: é o rastro do desfoque
- vec3 pp=pv(vUv);vec4 w=uCW*vec4(pp,1.),q=uAnt*w;vec2 v=(vUv-(q.xy/q.w*.5+.5))*uMov*smoothstep(9.,18.,-pp.z);float l=length(v);v*=min(1.,.035/max(l,1e-5));
+ if(uSub>.5){vec2 t=1./vec2(textureSize(tP,0));z=max(max(z,max(texture2D(tP,vUv+vec2(t.x,0.)).r,texture2D(tP,vUv-vec2(t.x,0.)).r)),max(texture2D(tP,vUv+vec2(0.,t.y)).r,texture2D(tP,vUv-vec2(0.,t.y)).r));} // no contorno vale a distância do fundo: sem halo claro
+ vec3 pp;{vec4 p=uIP*vec4(vec3(vUv,z)*2.-1.,1.);pp=p.xyz/p.w;}vec4 w=uCW*vec4(pp,1.),q=uAnt*w;vec2 v=(vUv-(q.xy/q.w*.5+.5))*uMov*smoothstep(9.,18.,-pp.z);float l=length(v);v*=min(1.,.035/max(l,1e-5));
  if(l>.0008){c=vec3(0.);float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));for(int i=0;i<9;i++)c+=min(texture2D(tC,vUv+v*((float(i)+j)/9.-.5)).rgb,vec3(30.));c/=9.;}else c=min(texture2D(tC,vUv).rgb,vec3(30.));
- c*=mix(vec3(a.r),vec3(1.),vec3(.10,.07,.06)*a.r);if(uSub>.5)c=submerso(c,w.xyz,z);gl_FragColor=vec4(c+uCorV*a.g,1.);}`;
+ c*=mix(vec3(a.r),vec3(1.),vec3(.10,.07,.06)*a.r);if(uSub>.5){c=submerso(c,w.xyz,z);vec2 q=vUv-.5;c*=1.-.9*dot(q,q);}gl_FragColor=vec4(c+uCorV*a.g,1.);}`;
 // ACES ajustado, depois a correção de cor: sombras frias, luzes quentes, contraste e saturação conforme a hora
 const FINAL = `varying vec2 vUv;uniform sampler2D tC;uniform float uExp,uNoite,uDour,uT;
 vec3 aces(vec3 c){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);c=a*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.432951)+.238081);return clamp(b*c,0.,1.);}

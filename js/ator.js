@@ -6,17 +6,21 @@ import { mul, deQuat, vira, dobra, suave, posador, nado } from './pessoa.js';
 const TAU = Math.PI * 2, PASSOS = ['ginga', 'rapido', 'trote', 'corre', 'pique'], GESTOS = ['olha', 'solta'], prende = (v, a, b) => Math.min(b, Math.max(a, v)), volta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export class Ator {
-  constructor(cena, povo) { Object.assign(this, { cena, povo, m: {}, t: 0, quieto: 0, gesto: null, wg: 0, olho: 0, pende: 0, torce: 0, baixo: 0, A: new T.Matrix4(), V: new T.Vector3(), o: new T.Object3D() }); this.pes = [0, 1].map(() => ({ x: 0, z: 0, g: 0, ox: 0, oz: 0, og: 0, oy: 0, preso: false, s: -1 })); }
+  constructor(cena, povo) { Object.assign(this, { cena, povo, m: {}, t: 0, quieto: 0, gesto: null, wg: 0, olho: 0, pende: 0, torce: 0, baixo: 0, uNivel: { value: new T.Vector2() }, A: new T.Matrix4(), V: new T.Vector3(), o: new T.Object3D() }); this.pes = [0, 1].map(() => ({ x: 0, z: 0, g: 0, ox: 0, oz: 0, og: 0, oy: 0, preso: false, s: -1 })); }
   // a malha deste modelo, com uma textura de ossos só dela, de uma linha
   modelo(i) {
-    if (this.i === i) return this.m[i]; for (const k in this.m) this.m[k].malha.visible = false; this.i = i; for (const p of this.pes) Object.assign(p, { preso: false, s: -1, ox: 0, oz: 0, og: 0 });
+    if (this.i === i) return this.m[i]; for (const k in this.m) this.m[k].malha.visible = this.m[k].agua.visible = false; this.i = i; for (const p of this.pes) Object.assign(p, { preso: false, s: -1, ox: 0, oz: 0, og: 0 });
     return this.m[i] ??= (() => {
       const { D, bin, m } = this.povo.dados[i], M = this.povo.mods[i], K = D[m.g], nb = D.pais.length, pega = (A, [o, n]) => new A(bin, o, n), bind = pega(Float32Array, m.bind), s = bind[1] / K.base, nome = D.ossos.map(n => n.replace('Bip01_', '')), clipe = {};
       for (const c of ['para', ...PASSOS, ...GESTOS]) clipe[c] = { n: K[c].n, fps: K[c].fps, q: pega(Int16Array, K[c].q), h: pega(Float32Array, K[c].h) };
       const f = new Float32Array(nb * 12), tO = new T.DataTexture(f, nb * 3, 1, T.RGBAFormat, T.FloatType), mat = M.cria({ tO: { value: tO }, uO: { value: new T.Vector2(nb * 3, 1) } }), g = new T.BufferGeometry(), de = M.lod[0].o.geometry;
       for (const k in de.attributes) if (k !== 'iF') g.setAttribute(k, de.attributes[k]); g.setIndex(de.index); g.setAttribute('iF', new T.InstancedBufferAttribute(new Float32Array([0.5, 0.5, 0, 0]), 4));
       const malha = new T.InstancedMesh(g, mat.cor, 1); malha.customDepthMaterial = mat.som; malha.frustumCulled = false; malha.castShadow = malha.receiveShadow = true; malha.setColorAt(0, new T.Color(1, 1, 1)); this.cena.add(malha);
-      const ix = n => nome.indexOf(n), r = { malha, mat: mat.cor, tO, f, clipe, nb, pais: D.pais, bind, inv: pega(Float32Array, m.inv), s, L: Array.from({ length: nb }, () => new Float64Array(12)), M: Array.from({ length: nb }, () => new Float64Array(12)), Q: new Float64Array(nb * 4), h: [0, 0, 0], ix,
+      // o que está embaixo d'água aparece através dela: a mesma malha, só onde algo (a água) a cobre, tingida pela profundidade
+      const ma = M.cria({ tO: { value: tO }, uO: { value: new T.Vector2(nb * 3, 1) } }).cor, antes = ma.onBeforeCompile; ma.transparent = true; ma.side = T.FrontSide; ma.depthFunc = T.GreaterDepth; ma.depthWrite = false;
+      ma.onBeforeCompile = sh => { antes(sh); sh.uniforms.uNivel = this.uNivel; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uNivel;').replace('#include <fog_fragment>', '#include <fog_fragment>\n{float f=uNivel.x-vMundo.y;if(f<0.)discard;gl_FragColor.rgb*=exp(-f*vec3(1.5,.45,.3));gl_FragColor.a=uNivel.y*.85*exp(-f*.95);}'); }; ma.customProgramCacheKey = () => 'molhado';
+      const agua = new T.InstancedMesh(g, ma, 1); agua.instanceMatrix = malha.instanceMatrix; agua.instanceColor = malha.instanceColor; agua.frustumCulled = agua.visible = false; agua.renderOrder = 3; this.cena.add(agua);
+      const ix = n => nome.indexOf(n), r = { malha, agua, mat: mat.cor, tO, f, clipe, nb, pais: D.pais, bind, inv: pega(Float32Array, m.inv), s, L: Array.from({ length: nb }, () => new Float64Array(12)), M: Array.from({ length: nb }, () => new Float64Array(12)), Q: new Float64Array(nb * 4), h: [0, 0, 0], ix,
         pernas: ['L', 'R'].map(l => ['Thigh', 'Calf', 'Foot', 'Toe0'].map(o => ix(`${l}_${o}`))), pose: posador(D, bind), passos: PASSOS.map(c => { const { n, fps, passo } = K[c], e = s; return { c, v: passo * fps / n * e, L: passo * e }; }) };
       r.Q.fill(0); this.soma(r, 'para', 0, 1); this.ergue(r, {}); r.chao = r.pernas.map(p => [r.M[p[2]][10], r.M[p[3]][10]]); return r;
     })();
@@ -39,6 +43,7 @@ export class Ator {
     }
     r.Q.fill(0); r.h.fill(0);
   }
+  molhado(k, y) { const r = this.m[this.i]; if (!r) return; r.agua.visible = k > 0.02 && r.malha.visible; this.uNivel.value.set(y ?? 0, k); if (r.agua.material.map !== r.mat.map) { r.agua.material.map = r.mat.map; r.agua.material.normalMap = r.mat.normalMap; } }
   esconde() { if (this.i !== undefined) this.m[this.i].malha.visible = false; for (const p of this.pes) p.preso = false; }
   // agua, quando nada: {k: quanto já nada, deita, fundo, a: inclinação do corpo, y: altura do meio do corpo}
   // p: {x, z, g}; y é o chão sob o corpo; olhar e mira: giro e inclinação do olhar; chao(x, z): altura do piso

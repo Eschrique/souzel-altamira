@@ -6,10 +6,12 @@ import { NIVEL, terra } from './mapa.js';
 import { ONDA_GLSL } from './mar.js';
 
 // distância até a margem numa textura: dá a espuma e o raso em volta de qualquer ilha
-const [TX, TZ, TL, TN] = [-1750, -1900, 3800, 512], COSTA = `uniform sampler2D uTerra;float costa(vec2 p){return -texture2D(uTerra,(p-vec2(${TX}.,${TZ}.))/${TL}.).r;}`;
-function mapaTerra() {
+const [TX, TZ, TL, TN] = [-1750, -1900, 3800, 512]; export const COSTA = `uniform sampler2D uTerra;float costa(vec2 p){return -texture2D(uTerra,(p-vec2(${TX}.,${TZ}.))/${TL}.).r;}`;
+let tTerra;
+export function mapaTerra() {
+  if (tTerra) return tTerra;
   const f = new Uint16Array(TN * TN); for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) f[j * TN + i] = T.DataUtils.toHalfFloat(terra(TX + (i + 0.5) / TN * TL, TZ + (j + 0.5) / TN * TL));
-  const t = new T.DataTexture(f, TN, TN, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
+  const t = new T.DataTexture(f, TN, TN, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return tTerra = t;
 }
 
 // anéis em volta da câmera: finos perto, largos no horizonte
@@ -41,26 +43,26 @@ export class Agua {
       float caustica(vec2 p,float t){float a=texture2D(uRuido,p*.11+vec2(t*.011,t*.007)).g,b=texture2D(uRuido,p*.13-vec2(t*.009,-t*.012)).b;return pow(1.-abs(a-b),14.);}
       void main(){vec3 v=cameraPosition-vMundo;float d=length(v);v/=d;vec2 p=vP;float t=uT*2.2,px=max(length(dFdx(p)),length(dFdy(p)))*.7,fora=costa(p);vec2 fm=forcaMar(fora);
        vec3 h=mar(p,uT,fm,px);vec4 ra=rastro(p);float e=${LADO}./${N}.;vec2 gr=vec2(rastro(p+vec2(e,0.)).r-rastro(p-vec2(e,0.)).r,rastro(p+vec2(0.,e)).r-rastro(p-vec2(0.,e)).r)/(2.*e);
-       vec2 n=on(p*.013+t*vec2(.0032,.0021))*.5+on(p.yx*.031+t*vec2(-.0061,.0043))*.6+on(p*.093+t*vec2(.012,-.015))*.55+on(p.yx*.31+t*vec2(.031,.022))*.5*smoothstep(60.,10.,d);
+       vec2 n=on(p*.013+t*vec2(.0032,.0021))*.5+on(p.yx*.031+t*vec2(-.0061,.0043))*.6+on(p*.093+t*vec2(.012,-.015))*.55+on(p.yx*.31+t*vec2(.031,.022))*.5*smoothstep(60.,10.,d)+on(p*.83-t*vec2(.05,-.041))*.42*smoothstep(28.,4.,d);
        float rs=texture2D(uRuido,p*.0022+t*.0004).r;n*=(.4+.8*rs)*.13/(1.+d*.0035);n-=h.yz*.95+gr*1.1;
        vec3 N=normalize(vec3(n.x,1.,n.y));if(dot(N,v)<.03)N=normalize(N+v*(.04-dot(N,v)));float nv=max(dot(N,v),.03),F=.02+.98*pow(1.-nv,5.);
        vec3 r=reflect(-v,N);r.y=abs(r.y);vec3 ref=corCeu(normalize(r+vec3(0.,.02,0.)));
-       ${q.reflexo ? 'vec4 pr=uMt*vec4(p.x,' + NIVEL + ',p.y,1.);vec2 uv=pr.xy/pr.w+n*vec2(.16,.30)*min(1.,60./d+.25);vec4 rr=textureLod(uRef,clamp(uv,.002,.998),1.2+2.2*smoothstep(60.,700.,d));ref=mix(ref,rr.rgb,rr.a);' : ''}
+       ${q.reflexo ? 'vec4 pr=uMt*vec4(p.x,' + NIVEL + ',p.y,1.);vec2 uv=pr.xy/pr.w+n*vec2(.16,.30)*min(1.,60./d+.25);vec4 rr=textureLod(uRef,clamp(uv,.002,.998),1.2+2.2*smoothstep(60.,700.,d));ref=mix(ref,min(rr.rgb,ref*1.3),rr.a); /* nuvem estourada no reflexo vira mancha de leite */' : ''}
        float cais=step(${CAIS[0]}.,p.x)*step(p.x,${CAIS[1]}.)*step(-2.,p.y)*step(p.y,60.);
        float sn=sombraNuvem(vMundo);vec3 amb=textureLod(uLut,vec2(.5,.7),6.).rgb,luz=uLuzSol*max(uSol.y,0.)*sn*.32+amb;
        float doce=smoothstep(-740.,-840.,p.x)*smoothstep(-1440.,-1400.,p.x)*smoothstep(10.,-70.,p.y),mar_=smoothstep(1040.,1150.,p.x)*(1.-doce);
        // o fundo de areia aparece no raso: a água come primeiro o vermelho, depois o verde
        float prof=mix(clamp(fora*.09,0.,9.),9.,cais)+h.x,cam=max(prof,0.)*(.55+.75/max(nv,.35));vec2 pf=p-v.xz/max(v.y,.35)*prof*.5+n*prof;
-       vec3 areia=vec3(.60,.52,.37)*(.75+.4*texture2D(uRuido,pf*.05).r)*(1.+1.5*caustica(pf,uT)*smoothstep(.1,.8,prof)*smoothstep(7.,1.5,prof)*sn*step(.05,uSol.y));
-       vec3 passa=exp(-cam*mix(vec3(.46,.105,.085),vec3(.50,.42,.75),doce)),turva=mix(mix(vec3(.010,.115,.150),vec3(.020,.215,.225),exp(-max(fora,0.)*.012)),vec3(.030,.050,.022),doce);
+       vec3 areia=vec3(.60,.52,.37)*(.75+.4*texture2D(uRuido,pf*.05).r)*(1.+1.3*caustica(pf,uT)*smoothstep(110.,15.,d)*smoothstep(.1,.8,prof)*smoothstep(7.,1.5,prof)*sn*step(.05,uSol.y));
+       vec3 passa=exp(-cam*mix(vec3(.46,.105,.085),vec3(.50,.42,.75),doce)),turva=mix(mix(mix(vec3(.006,.060,.075),vec3(.003,.066,.140),mar_),mix(vec3(.012,.115,.110),vec3(.009,.150,.180),mar_),exp(-max(fora,0.)*.014)),vec3(.030,.050,.022),doce);
        vec3 corpo=(areia*passa*.62+turva*(1.-passa))*luz*1.1;
        // luz do sol atravessa a crista
        float crista=clamp(h.x*1.1+ra.r*1.6+.12,0.,1.);corpo+=mix(vec3(.02,.26,.22),vec3(.05,.07,.02),doce)*uLuzSol*sn*crista*(.10+.55*pow(max(dot(-v,normalize(vec3(uSol.x,.12,uSol.z))),0.),3.))*.30;
-       vec3 c=mix(corpo,ref,F);vec3 hh=normalize(v+uSol);float nh=max(dot(N,hh),0.);c+=uLuzSol*sn*(pow(nh,1100.)*11.+pow(nh,170.)*.38)*(F*3.+.12);
+       vec3 c=mix(corpo,ref,F);vec3 hh=normalize(v+uSol);float nh=max(dot(N,hh),0.);c+=uLuzSol*sn*(pow(nh,1100.)*11.+pow(nh,170.)*.38)*(F*3.+.20);
        // espuma: arrebentação na areia, cristas do mar aberto e rastro de quem passou
        float g1=texture2D(uRuido,p*.06+n*.4+t*.003).g,g2=texture2D(uRuido,p*.21-t*.006).b,g3=texture2D(uRuido,p*.47+n*.2+t*.004).g,es=g1*.6+g2*.5;
        float ond=sin(fora*.42-uT*1.1+rs*9.)*.5+.5;float f=(1.-cais)*mix(.28,1.,mar_)*(1.-doce)*smoothstep(mix(6.,17.,mar_),0.,fora)*smoothstep(.50,.72,es+pow(ond,3.)*.42-fora*.010)+cais*smoothstep(1.6,0.,fora)*smoothstep(.45,.8,es)*.6;
-       f=max(f,smoothstep(.42,.95,h.x+.55*(es-.55))*fm.x*smoothstep(.4,.75,g2*.6+g3*.5)*(1.-doce));
+       float renda=smoothstep(.62,.98,1.-abs(g2*.55+g3*.45-.5)*5.);f=max(f,smoothstep(.62,1.25,h.x+.5*(es-.55))*fm.x*renda*.75*(1.-doce)); // crista: fios de espuma, não manchas
        float te=1.-abs(g3*.62+g2*.38-.5)*2.6;f=max(f,smoothstep(1.02-ra.b*.92,1.34-ra.b*.62,te)*smoothstep(.02,.2,ra.b));
        c=mix(c,vec3(.80,.85,.86)*luz*.95,clamp(f,0.,1.)*.9);gl_FragColor=vec4(neblina(c,vMundo),1.);}`,
     }));
@@ -68,15 +70,15 @@ export class Agua {
     // a superfície vista de baixo: um círculo de céu em cima da cabeça e, fora dele, o espelho escuro do próprio mar
     this.teto = new T.Mesh(this.m.geometry, new T.ShaderMaterial({ side: T.BackSide, uniforms: this.u, vertexShader: this.m.material.vertexShader, fragmentShader: `precision highp sampler3D;varying vec3 vMundo;varying vec2 vP;uniform sampler2D uOnda;uniform vec3 uLuzSol;${CEU}${fog}${COSTA}${ONDA_GLSL}
       vec2 on(vec2 p){return texture2D(uOnda,p).xy*2.-1.;}
-      void main(){vec3 d=vMundo-cameraPosition;float L=length(d);d/=L;vec2 p=vP;float t=uT*2.2;vec3 h=mar(p,uT,forcaMar(costa(p)),.2);vec2 n=(on(p*.031+t*vec2(.0061,.0043))*.6+on(p*.093+t*vec2(.012,-.015))*.6+on(p.yx*.31+t*vec2(.031,.022))*.5)*.20*smoothstep(50.,4.,L)-h.yz;
-       vec3 N=normalize(vec3(n.x,1.,n.y));vec3 r=refract(d,-N,1.33);float ok=step(.01,dot(r,r)),c=max(dot(d,N),0.),F=mix(1.,.02+.98*pow(1.-max(dot(r,N),0.),5.),ok);
-       vec3 ceu=corCeu(normalize(r+vec3(0.,.03,0.)))*1.15+uLuzSol*sombraNuvem(vMundo)*(pow(max(dot(r,uSol),0.),220.)*5.+pow(max(dot(r,uSol),0.),12.)*.25)*ok;
-       vec3 luz=uLuzSol*max(uSol.y,0.)*.32+textureLod(uLut,vec2(.5,.7),6.).rgb,espelho=vec3(.018,.16,.19)*luz*(.7+.6*clamp(n.x*3.+.5,0.,1.));
-       gl_FragColor=vec4(mix(ceu,espelho,F),1.);}` })); this.teto.frustumCulled = false; this.teto.visible = false; cena.add(this.teto);
+      void main(){vec3 d=vMundo-cameraPosition;float L=length(d);d/=L;vec2 p=vP;float t=uT*2.2;vec3 h=mar(p,uT,forcaMar(costa(p)),.2);vec2 n=(on(p*.031+t*vec2(.0061,.0043))*.6+on(p*.093+t*vec2(.012,-.015))*.6+on(p.yx*.31+t*vec2(.031,.022))*.5+on(p*.17-t*vec2(.02,.013))*.5)*.26*smoothstep(60.,4.,L)-h.yz;
+       vec3 N=normalize(vec3(n.x,1.,n.y));float c=max(dot(d,N),0.),F=1.-smoothstep(.58,.84,c)*.97,ok=1.-F;vec3 r=refract(d,-N,1.33);if(dot(r,r)<.01)r=normalize(d-N*c+N*.05);
+       vec3 ceu=corCeu(normalize(r+vec3(0.,.03,0.)))*vec3(.75,1.15,1.25)+uLuzSol*sombraNuvem(vMundo)*(pow(max(dot(r,uSol),0.),220.)*5.+pow(max(dot(r,uSol),0.),12.)*.25)*ok;vec3 sr=normalize(vec3(uSol.x*.75,sqrt(max(1.-.5625*dot(uSol.xz,uSol.xz),.05)),uSol.z*.75));float gs=max(dot(normalize(d+vec3(n.x,0.,n.y)*.5),sr),0.);
+       vec3 luz=uLuzSol*max(uSol.y,0.)*.32+textureLod(uLut,vec2(.5,.7),6.).rgb,espelho=vec3(.006,.085,.15)*luz*(.7+.6*clamp(n.x*3.+.5,0.,1.));
+       gl_FragColor=vec4(mix(ceu,espelho,F)+uLuzSol*step(.02,uSol.y)*vec3(.55,.95,1.)*(pow(gs,7.)*.10+pow(gs,60.)*.9),1.);}` })); this.teto.frustumCulled = false; this.teto.visible = false; cena.add(this.teto);
     this.esconde = []; // objetos miúdos que não valem o custo no reflexo
     // respingos: gotas que sobem, caem e somem
     const G = this.G = q.fino ? 2400 : 600, g = new T.BufferGeometry(); this.gp = new Float32Array(G * 4); this.gv = new Float32Array(G * 4); this.gi = 0; g.setAttribute('position', new T.BufferAttribute(new Float32Array(G * 3), 3)); g.setAttribute('aG', new T.BufferAttribute(this.gp, 4).setUsage(T.DynamicDrawUsage));
-    this.gotas = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uAlt: V(800) }, vertexShader: 'attribute vec4 aG;varying float vA;varying vec3 vMundo;uniform float uAlt;void main(){vMundo=aG.xyz;vA=aG.w;vec4 q=viewMatrix*vec4(vMundo,1.);gl_Position=projectionMatrix*q;gl_PointSize=vA>0.?min(70.,uAlt*(.02+fract(aG.x*7.3)*fract(aG.x*7.3)*.05+.20*(1.-vA))/max(-q.z,.6)):0.;}', fragmentShader: `precision highp sampler3D;varying float vA;varying vec3 vMundo;uniform sampler2D uRuido;uniform vec3 uLuzSol;${CEU}${fog}void main(){vec2 q=gl_PointCoord-.5;float l=length(q)*2.,m=texture2D(uRuido,q*.13+vMundo.xz*.07).g;float a=smoothstep(1.,.2,l+m*.6-.2)*vA*.42;if(a<.01)discard;vec3 luz=uLuzSol*max(uSol.y+.12,0.)*sombraNuvem(vMundo)*.32+textureLod(uLut,vec2(.5,.7),6.).rgb;gl_FragColor=vec4(neblina(vec3(.86,.91,.93)*luz,vMundo),a);}` }));
+    this.gotas = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uAlt: V(800) }, vertexShader: 'attribute vec4 aG;varying float vA;varying vec3 vMundo;uniform float uAlt;void main(){vMundo=aG.xyz;vA=aG.w;vec4 q=viewMatrix*vec4(vMundo,1.);gl_Position=projectionMatrix*q;gl_PointSize=vA>0.?min(70.,uAlt*(.012+fract(aG.x*7.3)*fract(aG.x*7.3)*.035+.11*(1.-vA))/max(-q.z,.6)):0.;}', fragmentShader: `precision highp sampler3D;varying float vA;varying vec3 vMundo;uniform sampler2D uRuido;uniform vec3 uLuzSol;${CEU}${fog}void main(){vec2 q=gl_PointCoord-.5;float l=length(q)*2.,m=texture2D(uRuido,q*.13+vMundo.xz*.07).g;float a=smoothstep(1.,.2,l+m*.6-.2)*vA*.34;if(a<.01)discard;vec3 luz=uLuzSol*max(uSol.y+.12,0.)*sombraNuvem(vMundo)*.32+textureLod(uLut,vec2(.5,.7),6.).rgb;gl_FragColor=vec4(neblina(vec3(.86,.91,.93)*luz,vMundo),a);}` }));
     this.gotas.frustumCulled = false; this.gotas.renderOrder = 8; cena.add(this.gotas); this.esconde.push(this.gotas);
   }
 
